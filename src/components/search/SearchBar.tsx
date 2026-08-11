@@ -79,12 +79,12 @@ export const SearchBar: React.FC = () => {
   };
 
   return (
-    <div id="search-bar-wrapper" ref={dropdownRef} className="relative w-full my-3 sm:my-4 z-30">
-      <div className="backdrop-blur-md px-4 py-3 flex items-center gap-3 border rounded-2xl transition-all focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 bg-white/[0.04] border-white/10 text-white shadow-xl">
+    <div id="search-bar-wrapper" ref={dropdownRef} className="relative w-full my-2.5 sm:my-4 z-30">
+      <div className="backdrop-blur-md px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 border rounded-2xl transition-all focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 bg-white/[0.04] border-white/10 text-white shadow-xl min-h-[46px]">
         {isSearching ? (
-          <Loader2 className="w-5 h-5 text-sky-400 animate-spin shrink-0" />
+          <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400 animate-spin shrink-0" />
         ) : (
-          <Search className="w-5 h-5 shrink-0 text-white/40" />
+          <Search className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-white/40" />
         )}
 
         <input
@@ -95,18 +95,18 @@ export const SearchBar: React.FC = () => {
             setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
-          placeholder="Search city, region or country (e.g. Paris, Tokyo, New York)..."
-          className="w-full bg-transparent text-sm focus:outline-none text-white placeholder-white/40 font-semibold"
+          placeholder="Search city, region or country..."
+          className="w-full bg-transparent text-xs sm:text-sm focus:outline-none text-white placeholder-white/40 font-semibold truncate"
         />
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {query && (
             <button
               onClick={() => {
                 setQuery('');
                 setResults([]);
               }}
-              className="p-1 rounded-full transition-colors hover:bg-white/10 text-white/50"
+              className="p-1 rounded-full transition-colors hover:bg-white/10 text-white/50 cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
               title="Clear input"
             >
               <X className="w-4 h-4" />
@@ -120,7 +120,7 @@ export const SearchBar: React.FC = () => {
             }}
             disabled={isLocating}
             title="Use current GPS location"
-            className="p-2 bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 rounded-xl transition-all disabled:opacity-50 flex items-center justify-center border border-sky-500/30 cursor-pointer"
+            className="p-2 min-w-[36px] min-h-[36px] bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 rounded-xl transition-all disabled:opacity-50 flex items-center justify-center border border-sky-500/30 cursor-pointer shrink-0 active:scale-95"
           >
             {isLocating ? (
               <Loader2 className="w-4 h-4 animate-spin text-sky-400" />

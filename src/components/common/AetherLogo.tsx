@@ -30,9 +30,9 @@ export const AetherLogo: React.FC<AetherLogoProps> = ({
   const logoDimensions = {
     sm: {
       gap: 'gap-1.5 min-[360px]:gap-2 sm:gap-2.5',
-      img: 'h-7 min-[360px]:h-8 sm:h-9',
-      text: 'text-sm min-[360px]:text-base sm:text-lg',
-      tagline: 'text-[6px] min-[340px]:text-[6.5px] min-[375px]:text-[7.5px] min-[410px]:text-[8.5px] sm:text-[9px] tracking-[0.06em] min-[340px]:tracking-[0.08em] min-[375px]:tracking-[0.12em] min-[410px]:tracking-[0.16em] sm:tracking-[0.22em]',
+      img: 'h-6 min-[360px]:h-7 sm:h-8',
+      text: 'text-xs min-[360px]:text-sm sm:text-base',
+      tagline: 'text-[5.5px] min-[340px]:text-[6.5px] min-[375px]:text-[7.5px] min-[410px]:text-[8.5px] sm:text-[9px] tracking-[0.06em] min-[340px]:tracking-[0.08em] min-[375px]:tracking-[0.12em] min-[410px]:tracking-[0.16em] sm:tracking-[0.22em]',
       taglineStyle: undefined,
     },
     md: {

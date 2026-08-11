@@ -12,13 +12,14 @@ interface StarData {
   size: number;
   baseOpacity: number;
   peakOpacity: number;
+  color: string;
   glow: string;
   isTwinkling: boolean;
   duration: number;
   delay: number;
 }
 
-// Mulberry32 seeded pseudorandom generator for authentic uniform 2D distribution
+// Mulberry32 seeded PRNG for authentic uniform 2D astronomical distribution
 function mulberry32(seed: number) {
   return function () {
     let t = (seed += 0x6d2b79f5);
@@ -29,47 +30,58 @@ function mulberry32(seed: number) {
 }
 
 function generateNaturalStars(count: number): StarData[] {
-  const rand = mulberry32(73921);
+  const rand = mulberry32(94821);
   const stars: StarData[] = [];
 
   for (let i = 0; i < count; i++) {
-    // Generate uniform random coordinates across the full 2D area [1%, 99%]
-    const x = rand() * 97 + 1.2;
-    const y = rand() * 95 + 2.0;
+    // Uniform random distribution across full viewport [1%, 99%]
+    const x = rand() * 97.5 + 1.2;
+    const y = rand() * 95.0 + 2.0;
 
     const tierSeed = rand();
     let size: number;
     let baseOpacity: number;
     let peakOpacity: number;
+    let color: string;
     let glow: string;
     let twinkleChance: number;
 
-    if (tierSeed < 0.60) {
-      // Tier 1: Many tiny, dim background stars (60%)
-      size = 0.9 + rand() * 0.4;
-      baseOpacity = 0.2 + rand() * 0.25;
+    // Star color temperature selection
+    const colorSeed = rand();
+    if (colorSeed < 0.65) {
+      color = '#ffffff'; // Pure white (65%)
+    } else if (colorSeed < 0.85) {
+      color = '#e0f2fe'; // Cool sky blue-white (20%)
+    } else {
+      color = '#fef3c7'; // Warm amber-white (15%)
+    }
+
+    if (tierSeed < 0.62) {
+      // Tier 1: Tiny, subtle background stars (62%)
+      size = 0.8 + rand() * 0.5;
+      baseOpacity = 0.22 + rand() * 0.25;
       peakOpacity = baseOpacity + 0.25 + rand() * 0.2;
       glow = 'none';
-      twinkleChance = 0.22;
+      twinkleChance = 0.25;
     } else if (tierSeed < 0.88) {
-      // Tier 2: Medium-sized stars with moderate brightness (28%)
+      // Tier 2: Medium-sized stars (26%)
       size = 1.4 + rand() * 0.5;
       baseOpacity = 0.45 + rand() * 0.2;
-      peakOpacity = 0.75 + rand() * 0.2;
-      glow = '0 0 4px rgba(255,255,255,0.6)';
-      twinkleChance = 0.35;
+      peakOpacity = 0.78 + rand() * 0.2;
+      glow = `0 0 5px ${color === '#ffffff' ? 'rgba(255,255,255,0.6)' : color}`;
+      twinkleChance = 0.38;
     } else {
       // Tier 3: Bright featured stars (12%)
-      size = 2.2 + rand() * 0.7;
-      baseOpacity = 0.65 + rand() * 0.2;
-      peakOpacity = 0.9 + rand() * 0.1;
-      glow = '0 0 8px rgba(255,255,255,0.9), 0 0 12px rgba(186,230,253,0.5)';
-      twinkleChance = 0.50;
+      size = 2.1 + rand() * 0.7;
+      baseOpacity = 0.68 + rand() * 0.2;
+      peakOpacity = 0.95 + rand() * 0.05;
+      glow = `0 0 8px ${color}, 0 0 14px rgba(56,189,248,0.45)`;
+      twinkleChance = 0.55;
     }
 
     const isTwinkling = rand() < twinkleChance;
-    const duration = 2.6 + rand() * 4.2; // 2.6s to 6.8s
-    const delay = rand() * 6.0; // 0s to 6s stagger
+    const duration = 2.8 + rand() * 4.5; // 2.8s to 7.3s
+    const delay = rand() * 6.5; // 0s to 6.5s stagger
 
     stars.push({
       id: i,
@@ -78,6 +90,7 @@ function generateNaturalStars(count: number): StarData[] {
       size,
       baseOpacity,
       peakOpacity,
+      color,
       glow,
       isTwinkling,
       duration,
@@ -105,7 +118,7 @@ export const StarField: React.FC<StarFieldProps> = ({ count = 80, className = ''
               top: `${star.y}%`,
               opacity: star.isTwinkling ? undefined : star.baseOpacity,
               boxShadow: star.glow,
-              backgroundColor: '#ffffff',
+              backgroundColor: star.color,
               '--star-base-opacity': star.baseOpacity,
               '--star-peak-opacity': star.peakOpacity,
               animationDuration: `${star.duration}s`,

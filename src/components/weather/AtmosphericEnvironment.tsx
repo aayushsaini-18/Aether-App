@@ -9,6 +9,7 @@ import {
 } from '../../utils/weatherVisualEngine';
 import { StarField } from './StarField';
 import { SunElement } from './SunElement';
+import { MoonElement } from './MoonElement';
 
 interface AtmosphericEnvironmentProps {
   weatherData?: WeatherData | null;
@@ -17,14 +18,25 @@ interface AtmosphericEnvironmentProps {
 export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({ weatherData }) => {
   const [isMobile, setIsMobile] = useState<boolean>(false);
   const [elapsedMs, setElapsedMs] = useState<number>(0);
+  const [isVisible, setIsVisible] = useState<boolean>(true);
 
+  // Monitor screen size and visibility for performance throttling
   useEffect(() => {
     const checkMobile = () => {
       setIsMobile(window.innerWidth < 768);
     };
+    const handleVisibility = () => {
+      setIsVisible(document.visibilityState === 'visible');
+    };
+
     checkMobile();
     window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.removeEventListener('resize', checkMobile);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, []);
 
   // Reset offset on weatherData change
@@ -34,11 +46,14 @@ export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({ 
 
   // Continuously advance time every 15 seconds so sky updates seamlessly
   useEffect(() => {
+    if (!isVisible) return;
+
     const interval = setInterval(() => {
       setElapsedMs((prev) => prev + 15000);
     }, 15000);
+
     return () => clearInterval(interval);
-  }, []);
+  }, [isVisible]);
 
   const visualState: WeatherVisualState = computeWeatherVisualState(weatherData);
 
@@ -64,12 +79,12 @@ export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({ 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 1.2, ease: 'easeInOut' }}
+          transition={{ duration: 1.4, ease: 'easeInOut' }}
           className={`absolute inset-0 bg-gradient-to-b ${activeSkyGradient}`}
         />
       </AnimatePresence>
 
-      {/* 1B. SOFT ATMOSPHERIC HORIZON GLOW (GOLDEN HOUR / DAWN / TWILIGHT) */}
+      {/* 1B. REALISTIC ATMOSPHERIC HORIZON GLOW (GOLDEN HOUR / SUNRISE / SUNSET) */}
       <div
         className={`absolute bottom-0 left-0 right-0 h-[45%] bg-gradient-to-t ${solarPhysics.horizonGlowGradient} pointer-events-none transition-opacity duration-1000 ease-out`}
         style={{ opacity: solarPhysics.horizonGlowOpacity }}
@@ -94,17 +109,15 @@ export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({ 
         />
       )}
 
-      {/* 3. MOON & STARFIELD (OPACITY DRIVEN BY REAL CELESTIAL TWILIGHT/NIGHT) */}
+      {/* 3. MOON & STARFIELD (OPACITY DRIVEN BY CELESTIAL TWILIGHT/NIGHT) */}
       {solarPhysics.starOpacity > 0.01 && (
         <div
           className="absolute inset-0 transition-opacity duration-1000 ease-out"
           style={{ opacity: solarPhysics.starOpacity }}
         >
-          {/* Moon Glow */}
-          {(!solarPhysics.isDay || solarPhysics.moonOpacity > 0.2) && (
-            <div className="absolute top-12 right-12 sm:right-32 w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-slate-100/10 blur-[40px] border border-white/20 shadow-[0_0_60px_rgba(255,255,255,0.25)] flex items-center justify-center">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-tr from-slate-200/90 via-sky-100/80 to-white shadow-[inset_-6px_-6px_12px_rgba(0,0,0,0.3)] opacity-90" />
-            </div>
+          {/* Photorealistic Moon */}
+          {(!solarPhysics.isDay || solarPhysics.moonOpacity > 0.15) && (
+            <MoonElement opacity={Math.min(1, solarPhysics.moonOpacity * 1.2)} isMobile={isMobile} />
           )}
 
           {/* Twinkling Starfield */}
@@ -119,7 +132,7 @@ export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({ 
         </div>
       )}
 
-      {/* 4. CLOUD LAYERS (Multi-layered Depth & Dynamic Speed) */}
+      {/* 4. CLOUD LAYERS (Volumetric Multi-layered Depth & Dynamic Speed) */}
       {(visualState.cloudDensity === 'light' ||
         visualState.cloudDensity === 'medium' ||
         visualState.cloudDensity === 'heavy') && (
@@ -127,28 +140,28 @@ export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({ 
           {/* Layer 1: High Soft Wisps */}
           <div
             className="absolute top-4 -left-28 w-[500px] sm:w-[800px] h-[180px] sm:h-[260px] bg-slate-200/12 rounded-full blur-[70px] animate-cloud-drift"
-            style={{ animationDuration: '32s' }}
+            style={{ animationDuration: '34s' }}
           />
 
-          {/* Layer 2: Mid Volumetric Cloud Veil drifting near the sun height */}
+          {/* Layer 2: Mid Volumetric Cloud Veil drifting across */}
           <div
             className="absolute top-20 right-[-15%] w-[600px] sm:w-[920px] h-[220px] sm:h-[320px] bg-sky-300/12 rounded-full blur-[90px] animate-cloud-drift"
-            style={{ animationDuration: '38s', animationDelay: '-14s' }}
+            style={{ animationDuration: '40s', animationDelay: '-14s' }}
           />
 
           {/* Layer 3: Lower Ambient Cloud Base */}
           {(visualState.cloudDensity === 'medium' || visualState.cloudDensity === 'heavy') && (
             <div
               className="absolute top-44 -left-10 w-[550px] sm:w-[850px] h-[240px] sm:h-[340px] bg-slate-300/15 rounded-full blur-[80px] animate-cloud-drift"
-              style={{ animationDuration: '28s', animationDelay: '-20s' }}
+              style={{ animationDuration: '30s', animationDelay: '-20s' }}
             />
           )}
 
-          {/* Layer 4: Heavy Storm Overlay */}
+          {/* Layer 4: Heavy Storm / Overcast Canopy Overlay */}
           {visualState.cloudDensity === 'heavy' && (
             <div
-              className="absolute top-1/3 right-0 w-[600px] sm:w-[900px] h-[260px] sm:h-[380px] bg-slate-500/20 rounded-full blur-[100px] animate-cloud-drift"
-              style={{ animationDuration: '24s', animationDelay: '-8s' }}
+              className="absolute top-1/3 right-0 w-[600px] sm:w-[900px] h-[260px] sm:h-[380px] bg-slate-500/22 rounded-full blur-[100px] animate-cloud-drift"
+              style={{ animationDuration: '25s', animationDelay: '-8s' }}
             />
           )}
         </div>
@@ -177,9 +190,9 @@ export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({ 
             />
           ))}
 
-          {/* Lightning Flash (Occasional, subtle) */}
+          {/* Lightning Flash (Rare, subtle, atmospheric) */}
           {visualState.hasLightning && (
-            <div className="absolute inset-0 bg-sky-100/15 animate-lightning" />
+            <div className="absolute inset-0 bg-sky-100/15 animate-lightning pointer-events-none" />
           )}
         </div>
       )}
@@ -202,6 +215,8 @@ export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({ 
               }}
             />
           ))}
+          {/* Cold Atmospheric Haze */}
+          <div className="absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-sky-200/10 to-transparent blur-2xl pointer-events-none" />
         </div>
       )}
 

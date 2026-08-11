@@ -1,18 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { StarField } from '../weather/StarField';
+import { SunElement } from '../weather/SunElement';
+import { MoonElement } from '../weather/MoonElement';
+import { computeSolarPhysics, SolarPhysicsResult } from '../../utils/weatherVisualEngine';
 
 interface ClockAtmosphericEnvironmentProps {
   locationTimezone?: string;
 }
 
-type ClockTimePhase = 'clock-dawn' | 'clock-day' | 'clock-dusk' | 'clock-night';
-
 export const ClockAtmosphericEnvironment: React.FC<ClockAtmosphericEnvironmentProps> = ({
   locationTimezone,
 }) => {
   const [isMobile, setIsMobile] = useState<boolean>(false);
-  const [phase, setPhase] = useState<ClockTimePhase>('clock-night');
+  const [currentTimeIso, setCurrentTimeIso] = useState<string>(new Date().toISOString());
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -21,45 +22,39 @@ export const ClockAtmosphericEnvironment: React.FC<ClockAtmosphericEnvironmentPr
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
+  // Update current time continuously every 10 seconds for real-time sky alignment
   useEffect(() => {
-    const calculateTimePhase = () => {
+    const updateTime = () => {
       try {
         const now = new Date();
-        let hours = now.getHours();
-
         if (locationTimezone) {
-          const tzDateStr = now.toLocaleString('en-US', { timeZone: locationTimezone });
-          const tzDate = new Date(tzDateStr);
+          const tzStr = now.toLocaleString('en-US', { timeZone: locationTimezone });
+          const tzDate = new Date(tzStr);
           if (!isNaN(tzDate.getTime())) {
-            hours = tzDate.getHours();
+            setCurrentTimeIso(tzDate.toISOString());
+            return;
           }
         }
-
-        if (hours >= 5 && hours < 8) {
-          setPhase('clock-dawn');
-        } else if (hours >= 8 && hours < 17.5) {
-          setPhase('clock-day');
-        } else if (hours >= 17.5 && hours < 20) {
-          setPhase('clock-dusk');
-        } else {
-          setPhase('clock-night');
-        }
+        setCurrentTimeIso(now.toISOString());
       } catch {
-        setPhase('clock-night');
+        setCurrentTimeIso(new Date().toISOString());
       }
     };
 
-    calculateTimePhase();
-    const interval = setInterval(calculateTimePhase, 30000); // Check every 30s
+    updateTime();
+    const interval = setInterval(updateTime, 10000);
     return () => clearInterval(interval);
   }, [locationTimezone]);
 
-  const gradients: Record<ClockTimePhase, string> = {
-    'clock-dawn': 'from-[#161026] via-[#2f1830] via-[#5c2438] to-[#0a0f1d]',
-    'clock-day': 'from-[#091b36] via-[#061228] to-[#02050e]',
-    'clock-dusk': 'from-[#1a0f28] via-[#33152f] via-[#612234] to-[#080c18]',
-    'clock-night': 'from-[#060a14] via-[#040710] to-[#020408]',
-  };
+  const solarPhysics: SolarPhysicsResult = computeSolarPhysics(
+    currentTimeIso,
+    undefined,
+    undefined,
+    true,
+    0
+  );
+
+  const activeSkyGradient = solarPhysics.skyGradient;
 
   return (
     <div
@@ -69,16 +64,22 @@ export const ClockAtmosphericEnvironment: React.FC<ClockAtmosphericEnvironmentPr
       {/* 1. SKY GRADIENT CROSSFADE */}
       <AnimatePresence mode="wait">
         <motion.div
-          key={phase}
+          key={activeSkyGradient}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.9, ease: 'easeInOut' }}
-          className={`absolute inset-0 bg-gradient-to-b ${gradients[phase]}`}
+          transition={{ duration: 1.2, ease: 'easeInOut' }}
+          className={`absolute inset-0 bg-gradient-to-b ${activeSkyGradient}`}
         />
       </AnimatePresence>
 
-      {/* 2. COSMIC TIME RING DIAL (SYMBOL OF TIME PASSAGE) */}
+      {/* 2. HORIZON GLOW FOR GOLDEN HOUR / TWILIGHT */}
+      <div
+        className={`absolute bottom-0 left-0 right-0 h-[45%] bg-gradient-to-t ${solarPhysics.horizonGlowGradient} pointer-events-none transition-opacity duration-1000 ease-out`}
+        style={{ opacity: solarPhysics.horizonGlowOpacity }}
+      />
+
+      {/* 3. COSMIC TIME RING DIAL (Ethereal Symbol of Continuous Time) */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] sm:w-[1000px] h-[700px] sm:h-[1000px] pointer-events-none opacity-15">
         <div className="w-full h-full rounded-full border border-sky-400/20 animate-time-dial-rotate flex items-center justify-center">
           <div className="w-[80%] h-[80%] rounded-full border border-dashed border-sky-300/20" />
@@ -86,49 +87,33 @@ export const ClockAtmosphericEnvironment: React.FC<ClockAtmosphericEnvironmentPr
         </div>
       </div>
 
-      {/* 3. DAWN / SUNRISE IN CLOCK MODE */}
-      {phase === 'clock-dawn' && (
-        <div className="absolute inset-0">
-          {/* Ethereal Rising Sun Orb */}
-          <div className="absolute top-1/3 left-1/3 w-[300px] sm:w-[480px] h-[300px] sm:h-[480px] bg-gradient-to-tr from-amber-500/35 via-rose-400/25 to-yellow-200/10 rounded-full blur-[90px]" />
-          {/* Fading Stars */}
-          <StarField count={isMobile ? 18 : 35} className="opacity-60" />
-        </div>
+      {/* 4. DAYTIME / CELESTIAL SUN IN CLOCK MODE */}
+      {solarPhysics.sunOpacity > 0.01 && (
+        <SunElement
+          sunX={solarPhysics.sunX}
+          sunY={solarPhysics.sunY}
+          opacity={solarPhysics.sunOpacity}
+          dayPeriod={solarPhysics.dayPeriod}
+          celestial={
+            solarPhysics.isSunrise
+              ? 'rising-sun'
+              : solarPhysics.isSunset
+              ? 'setting-sun'
+              : 'sun'
+          }
+          hasRays={true}
+          isMobile={isMobile}
+        />
       )}
 
-      {/* 4. DAY IN CLOCK MODE */}
-      {phase === 'clock-day' && (
-        <div className="absolute inset-0">
-          <div className="absolute top-10 right-12 sm:right-28 w-[350px] sm:w-[500px] h-[350px] sm:h-[500px] bg-amber-400/20 rounded-full blur-[110px] animate-sun-pulse" />
-          {!isMobile && (
-            <div className="absolute top-[-10%] right-[5%] w-[650px] h-[650px] pointer-events-none animate-ray-rotate opacity-15">
-              <div
-                className="w-full h-full"
-                style={{
-                  background:
-                    'conic-gradient(from 0deg at 50% 50%, rgba(56, 189, 248, 0.15) 0deg, transparent 30deg, rgba(56, 189, 248, 0.1) 60deg, transparent 120deg, rgba(56, 189, 248, 0.12) 180deg, transparent 240deg)',
-                }}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 5. DUSK / SUNSET IN CLOCK MODE */}
-      {phase === 'clock-dusk' && (
-        <div className="absolute inset-0">
-          <div className="absolute top-1/2 right-12 sm:right-1/4 w-[320px] sm:w-[480px] h-[320px] sm:h-[480px] bg-gradient-to-tr from-rose-500/35 via-amber-500/25 to-yellow-100/10 rounded-full blur-[100px]" />
-          <StarField count={isMobile ? 18 : 35} className="opacity-70" />
-        </div>
-      )}
-
-      {/* 6. NIGHT IN CLOCK MODE */}
-      {phase === 'clock-night' && (
-        <div className="absolute inset-0">
-          {/* Moon Aura */}
-          <div className="absolute top-14 right-10 sm:right-28 w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-slate-100/10 blur-[40px] border border-white/20 shadow-[0_0_60px_rgba(255,255,255,0.25)] flex items-center justify-center">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-tr from-slate-200/90 via-sky-100/80 to-white shadow-[inset_-6px_-6px_12px_rgba(0,0,0,0.3)] opacity-90" />
-          </div>
+      {/* 5. NIGHTTIME / MOON & STARS IN CLOCK MODE */}
+      {solarPhysics.starOpacity > 0.01 && (
+        <div
+          className="absolute inset-0 transition-opacity duration-1000 ease-out"
+          style={{ opacity: solarPhysics.starOpacity }}
+        >
+          {/* Photorealistic Moon */}
+          <MoonElement opacity={Math.min(1, solarPhysics.moonOpacity * 1.2)} isMobile={isMobile} />
 
           {/* Twinkling Star Field */}
           <StarField count={isMobile ? 42 : 85} />

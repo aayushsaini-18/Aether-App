@@ -43,7 +43,7 @@ export const WeatherDashboard: React.FC<WeatherDashboardProps> = ({
   const showSkeleton = loading || (isLocating && !data);
 
   return (
-    <div id="app-dashboard-container" className="space-y-6 relative z-10">
+    <div id="app-dashboard-container" className="space-y-3.5 sm:space-y-6 relative z-10">
       {/* Top Search Bar & Saved Cities Strip */}
       <SearchBar />
       <FavoriteCities />
@@ -68,7 +68,7 @@ export const WeatherDashboard: React.FC<WeatherDashboardProps> = ({
 
       {/* Main Weather Dashboard */}
       {!showSkeleton && !error && data && (
-        <div className="animate-fadeIn space-y-6">
+        <div className="animate-fadeIn space-y-4 sm:space-y-6">
           {/* Hero Current Weather Centerpiece */}
           <CurrentWeatherCard data={data} />
 

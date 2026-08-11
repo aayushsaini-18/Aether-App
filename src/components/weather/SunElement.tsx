@@ -21,7 +21,7 @@ export const SunElement: React.FC<SunElementProps> = ({
   opacity = 1,
 }) => {
   // Determine Sun style profile based on time of day / celestial phase
-  let positionClass = 'top-[10%] right-[24%] sm:right-[28%]'; // Midday default fallback
+  let positionClass = 'top-[12%] right-[24%] sm:right-[28%]'; // Midday default fallback
   let coreGradient = 'from-white via-amber-100 to-amber-300';
   let coreShadow = 'shadow-[0_0_40px_rgba(251,191,36,0.9),0_0_80px_rgba(251,191,36,0.4)]';
   let coronaGlow = 'bg-amber-300/20 border-amber-200/20';
@@ -75,12 +75,12 @@ export const SunElement: React.FC<SunElementProps> = ({
         className={`absolute -translate-x-1/2 -translate-y-1/2 w-[120px] sm:w-[200px] h-[120px] sm:h-[200px] rounded-full blur-md border backdrop-blur-[2px] animate-sun-pulse ${coronaGlow}`}
       />
 
-      {/* 3. Clearly Defined Circular Sun Core */}
+      {/* 3. Circular Sun Core */}
       <div
         className={`relative -translate-x-1/2 -translate-y-1/2 w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-gradient-to-tr ${coreGradient} ${coreShadow} animate-sun-pulse`}
       />
 
-      {/* 4. Subtle Radiating Sunlight Rays */}
+      {/* 4. Radiating Sunlight Rays */}
       {hasRays && (
         <div
           className={`absolute -translate-x-1/2 -translate-y-1/2 w-[320px] sm:w-[520px] h-[320px] sm:h-[520px] pointer-events-none animate-ray-rotate ${

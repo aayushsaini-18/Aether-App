@@ -11,7 +11,7 @@ export const Header: React.FC = () => {
   return (
     <header
       id="header-container"
-      className="sticky top-0 z-50 px-3 sm:px-6 lg:px-10 py-2.5 sm:py-3.5 border-b transition-all duration-300 backdrop-blur-2xl bg-[#091326]/85 border-white/10 text-white shadow-lg shadow-sky-950/30"
+      className="sticky top-0 z-50 px-3 sm:px-6 lg:px-10 py-2 sm:py-3 border-b transition-all duration-300 backdrop-blur-2xl bg-[#091326]/85 border-white/10 text-white shadow-lg shadow-sky-950/30"
     >
       {/* 1. DESKTOP HEADER LAYOUT (md:grid) */}
       <div className="hidden md:grid max-w-7xl mx-auto grid-cols-3 items-center gap-2">
@@ -81,18 +81,18 @@ export const Header: React.FC = () => {
       </div>
 
       {/* 2. MOBILE HEADER LAYOUT (md:hidden) */}
-      <div className="flex md:hidden items-center justify-between w-full max-w-7xl mx-auto gap-2">
+      <div className="flex md:hidden items-center justify-between w-full max-w-7xl mx-auto gap-1.5 sm:gap-2">
         {/* Brand Logo - LEFT */}
         <div id="brand-logo-mobile" className="flex items-center min-w-0 shrink">
           <AetherLogo size="sm" showText={true} showTagline={true} />
         </div>
 
         {/* Controls on FAR RIGHT: Unit Toggle (if Weather) + Menu Button */}
-        <div id="mobile-header-actions" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div id="mobile-header-actions" className="flex items-center gap-1.5 shrink-0">
           {activeMode === 'weather' && (
             <button
               onClick={toggleUnit}
-              className="px-2.5 py-1.5 rounded-full border bg-white/5 hover:bg-white/10 border-white/10 text-white text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1.5 min-h-[38px] rounded-full border bg-white/5 hover:bg-white/10 border-white/10 text-white text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95"
               title="Toggle unit"
             >
               <Thermometer className="w-3.5 h-3.5 text-sky-400" />
@@ -103,7 +103,7 @@ export const Header: React.FC = () => {
           <button
             id="mobile-menu-trigger"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="px-3.5 py-1.5 rounded-full border bg-white/10 hover:bg-white/20 border-white/20 text-white text-xs font-bold flex items-center gap-1.5 backdrop-blur-md shadow-md transition-all cursor-pointer"
+            className="px-3 py-1.5 min-h-[38px] rounded-full border bg-white/10 hover:bg-white/20 border-white/20 text-white text-xs font-bold flex items-center gap-1.5 backdrop-blur-md shadow-md transition-all cursor-pointer active:scale-95"
             aria-label="Toggle navigation menu"
           >
             {mobileMenuOpen ? (
