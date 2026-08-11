@@ -1,0 +1,6 @@
+{
+  "name": "AETHER",
+  "description": "Weather. Time. Intelligence. A next-generation atmospheric intelligence and time management dashboard.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

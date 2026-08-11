@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <!-- Dark Navy Blue -> Warm Gold/Amber Gradient for the 'A' -->
+    <linearGradient id="aether-a-grad" x1="20%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#07132B" />
+      <stop offset="25%" stop-color="#0B234A" />
+      <stop offset="55%" stop-color="#143A75" />
+      <stop offset="80%" stop-color="#D97706" />
+      <stop offset="96%" stop-color="#F97316" />
+      <stop offset="100%" stop-color="#FBBF24" />
+    </linearGradient>
+
+    <!-- Electric Cyan -> Sky Blue -> Blue Gradient for the Arc -->
+    <linearGradient id="aether-arc-grad" x1="0%" y1="90%" x2="100%" y2="10%">
+      <stop offset="0%" stop-color="#67E8F9" />
+      <stop offset="30%" stop-color="#38BDF8" />
+      <stop offset="70%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+
+    <!-- Sky Blue -> Warm Golden Orange Gradient for Floating Orb -->
+    <linearGradient id="aether-orb-grad" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="45%" stop-color="#60A5FA" />
+      <stop offset="80%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#F97316" />
+    </linearGradient>
+  </defs>
+
+  <g id="aether-brand-mark">
+    <!-- 1. MAIN 'A' BODY -->
+    <!-- Peak at (256,70), Left foot sharp at (122,395), Right foot flat base at (388,395) -->
+    <path
+      d="M 256,70 
+         L 230,145 
+         L 282,145 
+         Z"
+      fill="#07132B"
+    />
+    <path
+      d="M 256,70 
+         C 228,145 180,265 122,395 
+         C 155,360 195,270 230,182 
+         L 282,182 
+         C 318,265 352,345 388,395 
+         L 340,395 
+         C 322,352 302,305 288,272 
+         L 224,272 
+         C 214,295 204,318 190,348 
+         C 230,320 275,296 324,278 
+         L 332,302 
+         C 280,322 232,348 188,382 
+         C 212,328 242,200 256,70 Z"
+      fill="url(#aether-a-grad)"
+    />
+
+    <!-- Solid A Left & Right Legs for Clean Outer Line -->
+    <path
+      d="M 256,70
+         L 122,395
+         C 150,370 190,285 230,195
+         L 282,195
+         C 320,285 358,370 388,395
+         L 342,395
+         C 328,360 308,310 292,270
+         L 220,270
+         C 210,295 198,322 186,350
+         C 210,332 236,316 264,302
+         L 256,70 Z"
+      fill="url(#aether-a-grad)"
+    />
+
+    <!-- Precise A Shape Contour matching uploaded reference image -->
+    <path
+      d="M 256,70 
+         L 122,395 
+         C 165,340 215,220 236,170 
+         L 276,170 
+         C 298,220 348,340 388,395 
+         L 342,395 
+         C 328,358 310,312 294,272 
+         L 218,272 
+         C 208,295 198,318 186,346 
+         C 226,318 272,298 322,282 
+         L 330,306 
+         C 278,324 230,348 188,380 
+         C 212,328 242,200 256,70 Z"
+      fill="url(#aether-a-grad)"
+    />
+
+    <!-- Inner Counter Cutout (Triangle in A) -->
+    <polygon points="256,155 228,228 284,228" fill="#07132B" opacity="0.15" />
+
+    <!-- 2. SWEEPING CYAN ARC -->
+    <!-- Sweeps from bottom-left corner across middle of A to far right -->
+    <path
+      d="M 122,395
+         C 175,340 240,282 320,252
+         C 362,236 395,238 424,262
+         C 385,242 342,244 294,262
+         C 222,288 164,342 122,395 Z"
+      fill="url(#aether-arc-grad)"
+    />
+
+    <!-- 3. FLOATING ORB -->
+    <!-- Sun orb at top-right of the A -->
+    <circle
+      cx="362"
+      cy="165"
+      r="32"
+      fill="url(#aether-orb-grad)"
+    />
+  </g>
+</svg>
