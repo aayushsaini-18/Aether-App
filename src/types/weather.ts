@@ -31,6 +31,12 @@ export interface CurrentWeather {
   cloudCover: number;
   rain: number;
   time: string;
+  moonrise?: string | null;
+  moonset?: string | null;
+  moonPhase?: number;
+  moonIllumination?: number;
+  moonPhaseName?: string;
+  isMoonUp?: boolean;
 }
 
 export interface HourlyForecastItem {
@@ -53,6 +59,11 @@ export interface DailyForecastItem {
   uvIndexMax: number;
   sunrise: string;
   sunset: string;
+  moonrise?: string | null;
+  moonset?: string | null;
+  moonPhase?: number;
+  moonIllumination?: number;
+  moonPhaseName?: string;
 }
 
 export interface WeatherData {

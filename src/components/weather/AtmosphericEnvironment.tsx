@@ -62,7 +62,11 @@ export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({ 
     weatherData?.daily?.[0]?.sunrise,
     weatherData?.daily?.[0]?.sunset,
     weatherData?.current?.isDay ?? true,
-    elapsedMs
+    elapsedMs,
+    weatherData?.location?.latitude,
+    weatherData?.location?.longitude,
+    weatherData?.daily?.[0]?.moonrise || weatherData?.current?.moonrise,
+    weatherData?.daily?.[0]?.moonset || weatherData?.current?.moonset
   );
 
   const activeSkyGradient = solarPhysics.skyGradient || visualState.gradient;
@@ -109,26 +113,35 @@ export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({ 
         />
       )}
 
-      {/* 3. MOON & STARFIELD (OPACITY DRIVEN BY CELESTIAL TWILIGHT/NIGHT) */}
-      {solarPhysics.starOpacity > 0.01 && (
-        <div
-          className="absolute inset-0 transition-opacity duration-1000 ease-out"
-          style={{ opacity: solarPhysics.starOpacity }}
-        >
-          {/* Photorealistic Moon */}
-          {(!solarPhysics.isDay || solarPhysics.moonOpacity > 0.15) && (
-            <MoonElement opacity={Math.min(1, solarPhysics.moonOpacity * 1.2)} isMobile={isMobile} />
+      {/* 3. MOON & STARFIELD (MOON DRIVEN BY LUNAR CYCLE, STARS DRIVEN BY NIGHT SKY) */}
+      {(solarPhysics.starOpacity > 0.01 || solarPhysics.moonOpacity > 0.01) && (
+        <div className="absolute inset-0 pointer-events-none">
+          {/* Photorealistic Astronomical Moon Element */}
+          {solarPhysics.moonOpacity > 0.01 && (
+            <MoonElement
+              opacity={solarPhysics.moonOpacity}
+              moonX={solarPhysics.moonX}
+              moonY={solarPhysics.moonY}
+              phaseFraction={solarPhysics.moonPhaseFraction}
+              phaseName={solarPhysics.moonPhaseName}
+              isMobile={isMobile}
+            />
           )}
 
           {/* Twinkling Starfield */}
-          <div className="absolute inset-0">
-            <StarField count={isMobile ? 42 : 85} />
+          {solarPhysics.starOpacity > 0.01 && (
+            <div
+              className="absolute inset-0 transition-opacity duration-1000 ease-out"
+              style={{ opacity: solarPhysics.starOpacity }}
+            >
+              <StarField count={isMobile ? 42 : 85} />
 
-            {/* Periodic Shooting Star */}
-            {!isMobile && (
-              <div className="absolute top-16 right-1/3 w-[120px] h-[1.5px] bg-gradient-to-l from-white via-sky-200 to-transparent animate-shooting-star" />
-            )}
-          </div>
+              {/* Periodic Shooting Star */}
+              {!isMobile && (
+                <div className="absolute top-16 right-1/3 w-[120px] h-[1.5px] bg-gradient-to-l from-white via-sky-200 to-transparent animate-shooting-star" />
+              )}
+            </div>
+          )}
         </div>
       )}
 

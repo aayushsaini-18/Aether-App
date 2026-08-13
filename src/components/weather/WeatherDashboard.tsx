@@ -103,8 +103,14 @@ export const WeatherDashboard: React.FC<WeatherDashboardProps> = ({
               <SunPath
                 sunriseIso={data.daily?.[0]?.sunrise}
                 sunsetIso={data.daily?.[0]?.sunset}
+                moonriseIso={data.daily?.[0]?.moonrise || data.current?.moonrise}
+                moonsetIso={data.daily?.[0]?.moonset || data.current?.moonset}
+                moonPhaseName={data.current?.moonPhaseName}
+                moonIllumination={data.current?.moonIllumination}
                 currentTimeIso={data.current?.time}
                 timezone={data.timezone}
+                latitude={data.location?.latitude}
+                longitude={data.location?.longitude}
               />
               <DailyForecast daily={data.daily} timezone={data.timezone} />
             </div>

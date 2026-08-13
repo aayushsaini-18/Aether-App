@@ -107,20 +107,33 @@ export const ClockAtmosphericEnvironment: React.FC<ClockAtmosphericEnvironmentPr
       )}
 
       {/* 5. NIGHTTIME / MOON & STARS IN CLOCK MODE */}
-      {solarPhysics.starOpacity > 0.01 && (
-        <div
-          className="absolute inset-0 transition-opacity duration-1000 ease-out"
-          style={{ opacity: solarPhysics.starOpacity }}
-        >
+      {(solarPhysics.starOpacity > 0.01 || solarPhysics.moonOpacity > 0.01) && (
+        <div className="absolute inset-0 pointer-events-none">
           {/* Photorealistic Moon */}
-          <MoonElement opacity={Math.min(1, solarPhysics.moonOpacity * 1.2)} isMobile={isMobile} />
+          {solarPhysics.moonOpacity > 0.01 && (
+            <MoonElement
+              opacity={solarPhysics.moonOpacity}
+              moonX={solarPhysics.moonX}
+              moonY={solarPhysics.moonY}
+              phaseFraction={solarPhysics.moonPhaseFraction}
+              phaseName={solarPhysics.moonPhaseName}
+              isMobile={isMobile}
+            />
+          )}
 
           {/* Twinkling Star Field */}
-          <StarField count={isMobile ? 42 : 85} />
+          {solarPhysics.starOpacity > 0.01 && (
+            <div
+              className="absolute inset-0 transition-opacity duration-1000 ease-out"
+              style={{ opacity: solarPhysics.starOpacity }}
+            >
+              <StarField count={isMobile ? 42 : 85} />
 
-          {/* Shooting Star */}
-          {!isMobile && (
-            <div className="absolute top-20 right-1/3 w-[140px] h-[1.5px] bg-gradient-to-l from-white via-sky-200 to-transparent animate-shooting-star" />
+              {/* Shooting Star */}
+              {!isMobile && (
+                <div className="absolute top-20 right-1/3 w-[140px] h-[1.5px] bg-gradient-to-l from-white via-sky-200 to-transparent animate-shooting-star" />
+              )}
+            </div>
           )}
         </div>
       )}

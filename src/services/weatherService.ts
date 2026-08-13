@@ -1,4 +1,5 @@
 import { LocationItem, WeatherData } from '../types/weather';
+import { calculateMoonData } from '../utils/astronomyEngine';
 
 const weatherCache = new Map<string, { data: WeatherData; timestamp: number }>();
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes cache TTL
@@ -56,7 +57,7 @@ export async function fetchWeatherData(
     longitude: longitude.toString(),
     current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,rain,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m',
     hourly: 'temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day,uv_index',
-    daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,moonrise,moonset,precipitation_probability_max,uv_index_max',
     timezone: location.timezone || 'auto',
   });
 
@@ -94,6 +95,18 @@ export async function fetchWeatherData(
 
     const data = await response.json();
 
+    const currentMoonrise = data.daily?.moonrise?.[0] ?? null;
+    const currentMoonset = data.daily?.moonset?.[0] ?? null;
+
+    const currentMoon = calculateMoonData(
+      data.current.time || new Date(),
+      latitude,
+      longitude,
+      data.timezone,
+      currentMoonrise,
+      currentMoonset
+    );
+
     // Normalizing raw API response into our internal WeatherData contract
     const weatherData: WeatherData = {
       location,
@@ -111,6 +124,12 @@ export async function fetchWeatherData(
         cloudCover: data.current.cloud_cover || 0,
         rain: data.current.rain || 0,
         time: data.current.time,
+        moonrise: currentMoonrise || currentMoon.moonriseIso,
+        moonset: currentMoonset || currentMoon.moonsetIso,
+        moonPhase: currentMoon.phaseFraction,
+        moonIllumination: currentMoon.illuminationPercent,
+        moonPhaseName: currentMoon.phaseName,
+        isMoonUp: currentMoon.isMoonUp,
       },
       hourly: (data.hourly?.time || []).slice(0, 24).map((time: string, idx: number) => ({
         time,
@@ -122,16 +141,26 @@ export async function fetchWeatherData(
         isDay: data.hourly.is_day[idx] === 1,
         uvIndex: data.hourly.uv_index?.[idx] || 0,
       })),
-      daily: (data.daily?.time || []).map((date: string, idx: number) => ({
-        date,
-        weatherCode: data.daily.weather_code[idx],
-        tempMax: data.daily.temperature_2m_max[idx],
-        tempMin: data.daily.temperature_2m_min[idx],
-        rainProbability: data.daily.precipitation_probability_max[idx] || 0,
-        uvIndexMax: data.daily.uv_index_max[idx] || 0,
-        sunrise: data.daily.sunrise[idx],
-        sunset: data.daily.sunset[idx],
-      })),
+      daily: (data.daily?.time || []).map((date: string, idx: number) => {
+        const dMoonrise = data.daily?.moonrise?.[idx] ?? null;
+        const dMoonset = data.daily?.moonset?.[idx] ?? null;
+        const dMoon = calculateMoonData(date, latitude, longitude, data.timezone, dMoonrise, dMoonset);
+        return {
+          date,
+          weatherCode: data.daily.weather_code[idx],
+          tempMax: data.daily.temperature_2m_max[idx],
+          tempMin: data.daily.temperature_2m_min[idx],
+          rainProbability: data.daily.precipitation_probability_max[idx] || 0,
+          uvIndexMax: data.daily.uv_index_max[idx] || 0,
+          sunrise: data.daily.sunrise[idx],
+          sunset: data.daily.sunset[idx],
+          moonrise: dMoonrise || dMoon.moonriseIso,
+          moonset: dMoonset || dMoon.moonsetIso,
+          moonPhase: dMoon.phaseFraction,
+          moonIllumination: dMoon.illuminationPercent,
+          moonPhaseName: dMoon.phaseName,
+        };
+      }),
       timezone: data.timezone,
       timezoneAbbreviation: data.timezone_abbreviation,
     };

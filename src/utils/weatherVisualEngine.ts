@@ -1,4 +1,5 @@
 import { WeatherData } from '../types/weather';
+import { calculateMoonData } from './astronomyEngine';
 
 export type WeatherVisualStateId =
   | 'clear-day'
@@ -43,7 +44,13 @@ export interface SolarPhysicsResult {
   sunY: number;
   sunOpacity: number;
   starOpacity: number;
+  moonX: number;
+  moonY: number;
   moonOpacity: number;
+  moonPhaseFraction: number;
+  moonIlluminationPercent: number;
+  moonPhaseName: string;
+  isMoonUp: boolean;
   horizonGlowOpacity: number;
   horizonGlowGradient: string;
   skyGradient: string;
@@ -59,7 +66,11 @@ export function computeSolarPhysics(
   sunriseStr?: string,
   sunsetStr?: string,
   isDayDefault: boolean = true,
-  elapsedMsOffset: number = 0
+  elapsedMsOffset: number = 0,
+  latitude?: number,
+  longitude?: number,
+  moonriseStr?: string,
+  moonsetStr?: string
 ): SolarPhysicsResult {
   let curMs = 0;
   let riseMs = 0;
@@ -149,7 +160,7 @@ export function computeSolarPhysics(
     sunOpacity = 0.0;
   }
 
-  // Star & Moon Opacity
+  // Star Opacity
   let starOpacity = 0;
   if (isNight) {
     starOpacity = 1.0;
@@ -160,7 +171,20 @@ export function computeSolarPhysics(
   } else {
     starOpacity = 0.0;
   }
-  const moonOpacity = starOpacity;
+
+  // Calculate Astronomical Moon Position & Trajectory
+  const lat = latitude ?? 40.7128;
+  const lng = longitude ?? -74.0060;
+  const targetDate = new Date(curMs);
+  const moonData = calculateMoonData(targetDate, lat, lng, undefined, moonriseStr, moonsetStr);
+
+  const moonX = moonData.moonX;
+  const moonY = moonData.moonY;
+  const moonOpacity = moonData.moonOpacity;
+  const moonPhaseFraction = moonData.phaseFraction;
+  const moonIlluminationPercent = moonData.illuminationPercent;
+  const moonPhaseName = moonData.phaseName;
+  const isMoonUp = moonData.isMoonUp;
 
   // Horizon Glow Opacity & Gradient
   let horizonGlowOpacity = 0;
@@ -218,7 +242,13 @@ export function computeSolarPhysics(
     sunY,
     sunOpacity,
     starOpacity,
+    moonX,
+    moonY,
     moonOpacity,
+    moonPhaseFraction,
+    moonIlluminationPercent,
+    moonPhaseName,
+    isMoonUp,
     horizonGlowOpacity,
     horizonGlowGradient,
     skyGradient,

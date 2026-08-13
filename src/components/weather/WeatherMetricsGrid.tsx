@@ -1,5 +1,5 @@
 import React from 'react';
-import { Droplets, Wind, Sun, Eye, Gauge, Compass } from 'lucide-react';
+import { Droplets, Wind, Sun, Eye, Gauge, Compass, Moon } from 'lucide-react';
 import { CurrentWeather, DailyForecastItem } from '../../types/weather';
 import { getUvDescription, getWindDirectionName, getUvColorClass } from '../../utils/weatherHelpers';
 
@@ -38,6 +38,14 @@ export const WeatherMetricsGrid: React.FC<WeatherMetricsGridProps> = ({ current 
       progress: `${current.humidity}%`,
       color: 'bg-sky-500',
       icon: Droplets,
+    },
+    {
+      title: 'MOON PHASE',
+      value: current.moonPhaseName || 'Lunar Cycle',
+      sub: `${current.moonIllumination ?? 38}% Illumination`,
+      progress: `${current.moonIllumination ?? 38}%`,
+      color: 'bg-indigo-400',
+      icon: Moon,
     },
     {
       title: 'VISIBILITY',
