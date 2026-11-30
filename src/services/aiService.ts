@@ -32,18 +32,36 @@ export async function queryAetherAiStream(
     throw new Error('Message cannot be empty.');
   }
 
-  const response = await fetch('/api/ai/chat', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      message: message.trim(),
-      context,
-      history,
-    }),
-    signal,
-  });
+  const createAbortError = () => {
+    const abortErr = new Error('Request was cancelled.');
+    abortErr.name = 'AbortError';
+    return abortErr;
+  };
+
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
+  let response: Response;
+  try {
+    response = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        message: message.trim(),
+        context,
+        history,
+      }),
+      signal,
+    });
+  } catch (err: any) {
+    if (err?.name === 'AbortError' || signal?.aborted) {
+      throw createAbortError();
+    }
+    throw err;
+  }
 
   if (!response.ok) {
     let errorMsg = `Server returned status ${response.status}`;
@@ -79,30 +97,35 @@ export async function queryAetherAiStream(
           if (dataStr === '[DONE]') {
             break;
           }
+          let parsed: any;
           try {
-            const parsed = JSON.parse(dataStr);
-            if (parsed.error) {
-              throw new Error(parsed.error);
-            }
-            if (parsed.text) {
-              fullText += parsed.text;
-              if (onChunk) {
-                onChunk(parsed.text);
-              }
-            }
+            parsed = JSON.parse(dataStr);
           } catch (e: any) {
             if (e.message !== 'Unexpected token' && !dataStr.includes('[DONE]')) {
               console.warn('SSE parsing note:', e?.message || e);
+            }
+            continue;
+          }
+          if (parsed.error) {
+            throw new Error(parsed.error);
+          }
+          if (parsed.text) {
+            fullText += parsed.text;
+            if (onChunk) {
+              onChunk(parsed.text);
             }
           }
         }
       }
     }
   } catch (err: any) {
-    if (err.name === 'AbortError') {
-      throw new Error('Request was cancelled.');
+    if (err?.name === 'AbortError' || signal?.aborted) {
+      reader.cancel().catch(() => {});
+      throw createAbortError();
     }
     throw err;
+  } finally {
+    reader.releaseLock();
   }
 
   return fullText;

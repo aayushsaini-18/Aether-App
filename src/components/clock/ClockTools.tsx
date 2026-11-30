@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Timer as TimerIcon, StopCircle, Bell, Play, Pause, RotateCcw, Flag, Volume2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Play, Pause, RotateCcw, Flag, Volume2 } from 'lucide-react';
 import { playAetherChime } from '../../utils/audioChime';
 import { AlarmManager } from './AlarmManager';
 
@@ -10,13 +11,10 @@ interface ClockToolsProps {
 export const ClockTools: React.FC<ClockToolsProps> = ({ is24Hour = false }) => {
   const [activeTab, setActiveTab] = useState<'stopwatch' | 'timer' | 'alarm'>('stopwatch');
 
-  // ==========================================
-  // 1. STOPWATCH STATE
-  // ==========================================
-  const [swTime, setSwTime] = useState<number>(0); // elapsed milliseconds
+  // 1. STOPWATCH
+  const [swTime, setSwTime] = useState<number>(0);
   const [swRunning, setSwRunning] = useState<boolean>(false);
   const [swLaps, setSwLaps] = useState<number[]>([]);
-  const swRef = useRef<number | null>(null);
   const swStartRef = useRef<number>(0);
 
   useEffect(() => {
@@ -36,9 +34,7 @@ export const ClockTools: React.FC<ClockToolsProps> = ({ is24Hour = false }) => {
     setSwLaps([]);
   };
   const handleSwLap = () => {
-    if (swTime > 0) {
-      setSwLaps([swTime, ...swLaps]);
-    }
+    if (swTime > 0) setSwLaps([swTime, ...swLaps]);
   };
 
   const formatSwTime = (ms: number) => {
@@ -52,20 +48,17 @@ export const ClockTools: React.FC<ClockToolsProps> = ({ is24Hour = false }) => {
     };
   };
 
-  // ==========================================
-  // 2. COUNTDOWN TIMER STATE
-  // ==========================================
+  // 2. COUNTDOWN TIMER
   const [timerHours, setTimerHours] = useState<number>(0);
   const [timerMinutes, setTimerMinutes] = useState<number>(5);
   const [timerSeconds, setTimerSeconds] = useState<number>(0);
-
   const [timerTotalSecs, setTimerTotalSecs] = useState<number>(300);
   const [timerRemainingSecs, setTimerRemainingSecs] = useState<number>(300);
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
   const [timerFinished, setTimerFinished] = useState<boolean>(false);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     if (timerRunning && timerRemainingSecs > 0) {
       interval = setInterval(() => {
         setTimerRemainingSecs((prev) => {
@@ -122,247 +115,221 @@ export const ClockTools: React.FC<ClockToolsProps> = ({ is24Hour = false }) => {
   };
 
   const timerProgress = timerTotalSecs > 0 ? (timerRemainingSecs / timerTotalSecs) * 100 : 0;
-
   const formattedSw = formatSwTime(swTime);
 
   return (
-    <section id="clock-tools-section" className="my-4 sm:my-8 w-full">
-      {/* Tools Card */}
-      <div className="glass p-3.5 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl border border-white/10 shadow-2xl backdrop-blur-2xl space-y-5 sm:space-y-6 w-full max-w-full overflow-hidden">
-        
-        {/* Navigation Tabs Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/10 pb-4 gap-3 w-full">
-          <h2 className="text-base sm:text-lg font-bold text-white tracking-wide shrink-0">CLOCK TOOLS</h2>
+    <section id="clock-tools-section" className="space-y-6 w-full">
+      <div className="flex items-center justify-between border-b border-white/12 pb-3 gap-3">
+        <span className="weather-mono-label mb-0">Instruments</span>
 
-          <div className="w-full sm:w-auto overflow-x-auto scrollbar-none py-0.5 -mx-1 px-1">
-            <div className="flex items-center gap-1.5 p-1 rounded-full bg-white/[0.04] border border-white/10 min-w-max">
-              <button
-                onClick={() => setActiveTab('stopwatch')}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer min-h-[40px] shrink-0 ${
-                  activeTab === 'stopwatch'
-                    ? 'bg-sky-500/20 border border-sky-400/50 text-sky-300 shadow-sm'
-                    : 'text-white/60 hover:text-white'
-                }`}
-              >
-                <StopCircle className="w-4 h-4 text-sky-400" />
-                <span>Stopwatch</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('timer')}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer min-h-[40px] shrink-0 ${
-                  activeTab === 'timer'
-                    ? 'bg-sky-500/20 border border-sky-400/50 text-sky-300 shadow-sm'
-                    : 'text-white/60 hover:text-white'
-                }`}
-              >
-                <TimerIcon className="w-4 h-4 text-sky-400" />
-                <span>Timer</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('alarm')}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer min-h-[40px] shrink-0 ${
-                  activeTab === 'alarm'
-                    ? 'bg-sky-500/20 border border-sky-400/50 text-sky-300 shadow-sm'
-                    : 'text-white/60 hover:text-white'
-                }`}
-              >
-                <Bell className="w-4 h-4 text-sky-400" />
-                <span>Alarm</span>
-              </button>
-            </div>
-          </div>
+        <div className="flex items-center gap-4">
+          {(['stopwatch', 'timer', 'alarm'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={`font-mono text-[10px] uppercase tracking-[0.12em] pb-1 transition-colors cursor-pointer ${
+                activeTab === tab
+                  ? 'text-white font-bold border-b-2 border-[#F2B866]'
+                  : 'text-white/50 hover:text-white'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
         </div>
+      </div>
 
-        {/* =========================================
-            TAB 1: STOPWATCH
-           ========================================= */}
+      <AnimatePresence mode="wait">
         {activeTab === 'stopwatch' && (
-          <div className="flex flex-col items-center space-y-6 py-2 sm:py-4">
-            {/* Stopwatch Time Display */}
-            <div className="font-mono text-4xl sm:text-6xl md:text-7xl font-extralight text-white tracking-wider drop-shadow-xl flex items-baseline justify-center">
-              <span>{formattedSw.mins}:{formattedSw.secs}</span>
-              <span className="text-lg sm:text-2xl text-sky-400 font-semibold ml-1.5 sm:ml-2">
-                .{formattedSw.hundredths}
+          <motion.div
+            key="stopwatch-tab"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            className="flex flex-col items-center space-y-6 py-4"
+          >
+            <div className="font-mono text-5xl sm:text-6xl font-normal text-white tracking-tight tabular-nums flex items-baseline justify-center weather-hero-text-shadow">
+              <span>
+                {formattedSw.mins}:{formattedSw.secs}
               </span>
+              <span className="text-xl text-[#F2B866] ml-1.5">.{formattedSw.hundredths}</span>
             </div>
 
-            {/* Stopwatch Controls */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 w-full">
+            <div className="flex flex-wrap items-center justify-center gap-3 w-full">
               <button
+                type="button"
                 onClick={handleSwToggle}
-                className={`min-h-[48px] px-6 py-3 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-lg flex items-center gap-2 ${
+                className={`min-h-[44px] px-6 py-2.5 rounded-lg text-[11px] font-bold uppercase tracking-[0.12em] transition-all cursor-pointer flex items-center gap-2 ${
                   swRunning
-                    ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 shadow-amber-500/10'
-                    : 'bg-sky-500 hover:bg-sky-400 text-[#05060B] shadow-sky-500/25'
+                    ? 'bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#071120]'
+                    : 'bg-[#F2B866] hover:bg-[#F7CA86] text-[#071120]'
                 }`}
               >
-                {swRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
+                {swRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
                 <span>{swRunning ? 'Pause' : swTime > 0 ? 'Resume' : 'Start'}</span>
               </button>
 
               {swRunning && (
                 <button
+                  type="button"
                   onClick={handleSwLap}
-                  className="min-h-[48px] px-5 py-3 rounded-full text-xs sm:text-sm font-bold bg-white/5 hover:bg-white/15 text-white border border-white/10 transition-all cursor-pointer flex items-center gap-2"
+                  className="min-h-[44px] px-5 py-2.5 rounded-lg text-[11px] font-bold uppercase tracking-[0.12em] bg-white/[0.08] hover:bg-white/[0.15] border border-white/18 text-white transition-all cursor-pointer flex items-center gap-2"
                 >
-                  <Flag className="w-4 h-4 text-sky-400" />
+                  <Flag className="w-3.5 h-3.5 text-[#F2B866]" />
                   <span>Lap</span>
                 </button>
               )}
 
               <button
+                type="button"
                 onClick={handleSwReset}
                 disabled={swTime === 0}
-                className="min-h-[48px] px-5 py-3 rounded-full text-xs sm:text-sm font-bold bg-white/5 hover:bg-white/15 disabled:opacity-40 text-white/80 border border-white/10 transition-all cursor-pointer flex items-center gap-2"
+                className="min-h-[44px] px-5 py-2.5 rounded-lg text-[11px] font-bold uppercase tracking-[0.12em] bg-white/[0.06] hover:bg-white/[0.14] border border-white/15 disabled:opacity-35 text-white/85 transition-all cursor-pointer flex items-center gap-2"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset</span>
               </button>
             </div>
 
-            {/* Laps Record List */}
             {swLaps.length > 0 && (
-              <div className="w-full max-w-md pt-4 border-t border-white/10 space-y-2 max-h-48 overflow-y-auto pr-1">
-                <div className="text-[10px] font-bold text-white/40 uppercase tracking-widest px-2">
-                  Laps Record
-                </div>
-                {swLaps.map((lapMs, idx) => {
-                  const f = formatSwTime(lapMs);
-                  return (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-white/[0.02] border border-white/5 text-xs font-mono"
-                    >
-                      <span className="text-white/50 font-sans font-semibold">
-                        Lap {swLaps.length - idx}
-                      </span>
-                      <span className="text-white font-bold">
-                        {f.mins}:{f.secs}.<span className="text-sky-400">{f.hundredths}</span>
-                      </span>
-                    </div>
-                  );
-                })}
+              <div className="w-full pt-4 border-t border-white/12 space-y-2 max-h-56 overflow-y-auto">
+                <span className="weather-mono-label">Laps Record</span>
+                <ul className="divide-y divide-white/10">
+                  {swLaps.map((lapMs, idx) => {
+                    const f = formatSwTime(lapMs);
+                    return (
+                      <li key={idx} className="flex items-center justify-between py-2 text-xs font-mono tabular-nums">
+                        <span className="text-white/55">Lap {swLaps.length - idx}</span>
+                        <span className="text-white font-bold">
+                          {f.mins}:{f.secs}.<span className="text-[#F2B866]">{f.hundredths}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
-          </div>
+          </motion.div>
         )}
 
-        {/* =========================================
-            TAB 2: COUNTDOWN TIMER
-           ========================================= */}
         {activeTab === 'timer' && (
-          <div className="flex flex-col items-center space-y-6 py-2">
-            
-            {/* Quick Preset Timer Pills */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 max-w-full">
+          <motion.div
+            key="timer-tab"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            className="flex flex-col items-center space-y-6 py-4"
+          >
+            <div className="flex flex-wrap items-center justify-center gap-3">
               {[1, 5, 10, 15, 25, 30, 60].map((mins) => (
                 <button
                   key={mins}
+                  type="button"
                   onClick={() => handleSetPreset(mins)}
-                  className="min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/5 hover:bg-sky-500/20 hover:text-sky-300 border border-white/10 hover:border-sky-400/40 text-white/80 transition-all cursor-pointer"
+                  className="font-mono text-[11px] text-white/70 hover:text-[#F2B866] underline underline-offset-4 decoration-white/20 transition-colors cursor-pointer"
                 >
-                  {mins} min
+                  {mins}m
                 </button>
               ))}
             </div>
 
-            {/* Manual Time Input (when not running) */}
             {!timerRunning && timerRemainingSecs === timerTotalSecs && (
-              <div className="flex items-center justify-center gap-1.5 sm:gap-2 text-xs font-semibold text-white/70 w-full">
+              <div className="flex items-center justify-center gap-2 text-xs font-mono text-white">
                 <div className="flex flex-col items-center">
-                  <label className="text-[10px] uppercase text-white/40 mb-1">Hrs</label>
+                  <label className="font-mono text-[9px] uppercase text-white/50 mb-1">Hrs</label>
                   <input
                     type="number"
                     min="0"
                     max="23"
                     value={timerHours}
-                    onChange={(e) => setTimerHours(Math.max(0, parseInt(e.target.value) || 0))}
-                    className="w-14 sm:w-16 min-h-[44px] text-center py-2 bg-white/5 border border-white/10 rounded-xl font-mono text-base font-bold text-white focus:outline-none focus:border-sky-400"
+                    onChange={(e) => setTimerHours(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    className="w-14 min-h-[40px] text-center bg-white/[0.08] border border-white/18 rounded-lg font-mono text-base font-bold text-white focus:outline-none focus:border-[#F2B866]"
                   />
                 </div>
-                <span className="text-xl font-bold pt-4">:</span>
+                <span className="pt-4 text-white/60">:</span>
                 <div className="flex flex-col items-center">
-                  <label className="text-[10px] uppercase text-white/40 mb-1">Min</label>
+                  <label className="font-mono text-[9px] uppercase text-white/50 mb-1">Min</label>
                   <input
                     type="number"
                     min="0"
                     max="59"
                     value={timerMinutes}
-                    onChange={(e) => setTimerMinutes(Math.max(0, parseInt(e.target.value) || 0))}
-                    className="w-14 sm:w-16 min-h-[44px] text-center py-2 bg-white/5 border border-white/10 rounded-xl font-mono text-base font-bold text-white focus:outline-none focus:border-sky-400"
+                    onChange={(e) => setTimerMinutes(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    className="w-14 min-h-[40px] text-center bg-white/[0.08] border border-white/18 rounded-lg font-mono text-base font-bold text-white focus:outline-none focus:border-[#F2B866]"
                   />
                 </div>
-                <span className="text-xl font-bold pt-4">:</span>
+                <span className="pt-4 text-white/60">:</span>
                 <div className="flex flex-col items-center">
-                  <label className="text-[10px] uppercase text-white/40 mb-1">Sec</label>
+                  <label className="font-mono text-[9px] uppercase text-white/50 mb-1">Sec</label>
                   <input
                     type="number"
                     min="0"
                     max="59"
                     value={timerSeconds}
-                    onChange={(e) => setTimerSeconds(Math.max(0, parseInt(e.target.value) || 0))}
-                    className="w-14 sm:w-16 min-h-[44px] text-center py-2 bg-white/5 border border-white/10 rounded-xl font-mono text-base font-bold text-white focus:outline-none focus:border-sky-400"
+                    onChange={(e) => setTimerSeconds(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    className="w-14 min-h-[40px] text-center bg-white/[0.08] border border-white/18 rounded-lg font-mono text-base font-bold text-white focus:outline-none focus:border-[#F2B866]"
                   />
                 </div>
               </div>
             )}
 
-            {/* Timer Display with Visual Progress Bar */}
             <div className="w-full max-w-sm flex flex-col items-center space-y-3">
-              <div className="font-mono text-4xl sm:text-6xl font-light text-white tracking-widest drop-shadow-lg text-center">
+              <div className="font-mono text-5xl font-normal text-white tracking-tight tabular-nums text-center weather-hero-text-shadow">
                 {formatTimerDisplay(timerRemainingSecs)}
               </div>
-
-              {/* Progress Bar */}
-              <div className="w-full h-2.5 rounded-full bg-white/10 overflow-hidden">
+              <div className="w-full h-[3px] bg-white/12 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-sky-400 to-indigo-500 transition-all duration-1000"
+                  className="h-full bg-[#F2B866] transition-all duration-1000 rounded-full"
                   style={{ width: `${timerProgress}%` }}
                 />
               </div>
             </div>
 
-            {/* Timer Completed Notification */}
             {timerFinished && (
-              <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold animate-pulse">
-                <Volume2 className="w-4 h-4 text-amber-400" />
-                <span>Timer Finished!</span>
+              <div className="flex items-center gap-2 px-4 py-2 bg-[#F2B866]/15 border border-[#F2B866]/50 rounded-lg text-white font-mono text-xs uppercase tracking-[0.1em]">
+                <Volume2 className="w-4 h-4 text-[#F2B866]" />
+                <span>Timer Finished</span>
               </div>
             )}
 
-            {/* Timer Controls */}
             <div className="flex items-center justify-center gap-3 w-full">
               <button
+                type="button"
                 onClick={timerRunning ? handlePauseTimer : handleStartTimer}
-                className="min-h-[48px] px-6 py-3 rounded-full text-xs sm:text-sm font-bold bg-sky-500 hover:bg-sky-400 text-[#05060B] shadow-lg shadow-sky-500/25 transition-all cursor-pointer flex items-center gap-2"
+                className="min-h-[44px] px-6 py-2.5 rounded-lg text-[11px] font-bold uppercase tracking-[0.12em] bg-[#F2B866] hover:bg-[#F7CA86] text-[#071120] transition-all cursor-pointer flex items-center gap-2"
               >
-                {timerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
+                {timerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
                 <span>{timerRunning ? 'Pause' : 'Start'}</span>
               </button>
 
               <button
+                type="button"
                 onClick={handleResetTimer}
-                className="min-h-[48px] px-5 py-3 rounded-full text-xs sm:text-sm font-bold bg-white/5 hover:bg-white/15 text-white/80 border border-white/10 transition-all cursor-pointer flex items-center gap-2"
+                className="min-h-[44px] px-5 py-2.5 rounded-lg text-[11px] font-bold uppercase tracking-[0.12em] bg-white/[0.06] hover:bg-white/[0.14] border border-white/15 text-white/85 transition-all cursor-pointer flex items-center gap-2"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset</span>
               </button>
             </div>
-          </div>
+          </motion.div>
         )}
 
-        {/* =========================================
-            TAB 3: ALARM
-           ========================================= */}
         {activeTab === 'alarm' && (
-          <div className="pt-2">
+          <motion.div
+            key="alarm-tab"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            className="pt-1"
+          >
             <AlarmManager is24Hour={is24Hour} />
-          </div>
+          </motion.div>
         )}
-
-      </div>
+      </AnimatePresence>
     </section>
   );
 };

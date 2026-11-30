@@ -14,7 +14,7 @@ export const DEFAULT_LOCATION: LocationItem = {
   timezone: 'Asia/Kolkata',
 };
 
-export type AppMode = 'weather' | 'clock';
+export type AppMode = 'weather' | 'clock' | 'locations';
 
 interface WeatherContextType {
   activeMode: AppMode;
@@ -55,12 +55,12 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
   const [favorites, setFavorites] = useLocalStorage<LocationItem[]>('aether_favorites', [DEFAULT_LOCATION]);
   const [recentSearches, setRecentSearches] = useLocalStorage<LocationItem[]>('aether_recents', [DEFAULT_LOCATION]);
 
-  // Permanently set dark theme class on <html> element
+  // Apply warm ivory editorial theme to <html>
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.remove('light');
-    root.classList.add('dark');
-    root.setAttribute('data-theme', 'dark');
+    root.classList.remove('dark');
+    root.classList.add('light');
+    root.setAttribute('data-theme', 'light');
   }, []);
 
   const toggleUnit = () => {

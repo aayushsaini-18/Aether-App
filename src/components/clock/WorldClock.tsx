@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Globe, Plus, Trash2, Search, Sun, Moon, Loader2, MapPin, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Plus, Trash2, Search, Sun, Moon, Loader2, MapPin, X } from 'lucide-react';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { searchCities } from '../../services/geocodingService';
 import { LocationItem } from '../../types/weather';
@@ -28,7 +29,6 @@ const PRESET_SUGGESTIONS: WorldClockCity[] = [
   { id: 292223, name: 'Dubai', country: 'United Arab Emirates', country_code: 'AE', timezone: 'Asia/Dubai' },
   { id: 1880252, name: 'Singapore', country: 'Singapore', country_code: 'SG', timezone: 'Asia/Singapore' },
   { id: 2147714, name: 'Sydney', country: 'Australia', country_code: 'AU', timezone: 'Australia/Sydney' },
-  { id: 1273294, name: 'New Delhi', country: 'India', country_code: 'IN', admin1: 'Delhi', timezone: 'Asia/Kolkata' },
 ];
 
 interface WorldClockProps {
@@ -38,23 +38,18 @@ interface WorldClockProps {
 export const WorldClock: React.FC<WorldClockProps> = ({ is24Hour }) => {
   const [cities, setCities] = useLocalStorage<WorldClockCity[]>('aether_world_clocks', DEFAULT_WORLD_CLOCKS);
   const [now, setNow] = useState<Date>(new Date());
-  
-  // Search state
+
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<LocationItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Update time every second
   useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, 1000);
+    const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  // Handle city search
   useEffect(() => {
     if (!query.trim() || query.trim().length < 2) {
       setSearchResults([]);
@@ -102,7 +97,6 @@ export const WorldClock: React.FC<WorldClockProps> = ({ is24Hour }) => {
     setCities((prev) => prev.filter((c) => c.id !== id));
   };
 
-  // Helper to compute local time string and day/night for a specific timezone
   const getCityTimeData = (timezone: string) => {
     try {
       const timeFormatter = new Intl.DateTimeFormat('en-US', {
@@ -126,7 +120,6 @@ export const WorldClock: React.FC<WorldClockProps> = ({ is24Hour }) => {
         if (p.type === 'dayPeriod') dayPeriod = p.value;
       });
 
-      // Get 24-hour hour for day/night check
       const h24Str = new Intl.DateTimeFormat('en-US', {
         timeZone: timezone,
         hour: 'numeric',
@@ -135,7 +128,6 @@ export const WorldClock: React.FC<WorldClockProps> = ({ is24Hour }) => {
       const hour24 = parseInt(h24Str, 10);
       const isCityDay = hour24 >= 6 && hour24 < 18;
 
-      // Compute relative offset in hours vs user local
       const cityDateStr = new Intl.DateTimeFormat('en-US', {
         timeZone: timezone,
         year: 'numeric',
@@ -160,8 +152,8 @@ export const WorldClock: React.FC<WorldClockProps> = ({ is24Hour }) => {
       const diffHours = Math.round((cityTime - localTime) / (1000 * 60 * 60));
 
       let diffLabel = 'Same time';
-      if (diffHours > 0) diffLabel = `+${diffHours}h ahead`;
-      if (diffHours < 0) diffLabel = `${diffHours}h behind`;
+      if (diffHours > 0) diffLabel = `+${diffHours}h`;
+      if (diffHours < 0) diffLabel = `${diffHours}h`;
 
       return {
         formattedTime: `${hourVal.toString().padStart(2, '0')}:${minuteVal}`,
@@ -182,28 +174,22 @@ export const WorldClock: React.FC<WorldClockProps> = ({ is24Hour }) => {
   };
 
   return (
-    <section id="world-clock-section" className="space-y-4 my-4 sm:my-8 w-full">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1 w-full">
-        <div className="flex items-center gap-2">
-          <Globe className="w-5 h-5 text-sky-400 shrink-0" />
-          <h2 className="text-base sm:text-lg font-bold text-white tracking-wide">WORLD CLOCK</h2>
-          <span className="text-xs text-white/50 font-medium">({cities.length} Cities)</span>
-        </div>
-
-        {/* Add City Trigger */}
+    <section id="world-clock-section" className="space-y-5 w-full">
+      <div className="flex items-center justify-between gap-3">
+        <span className="weather-mono-label mb-0">World Clock ({cities.length})</span>
         <button
+          type="button"
           onClick={() => setShowSearch(!showSearch)}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/40 text-sky-300 shadow-sm min-h-[36px]"
+          className="font-mono text-[10px] uppercase tracking-[0.12em] px-3 py-1.5 bg-white/[0.07] hover:bg-white/[0.14] border border-white/18 hover:border-[#F2B866]/70 rounded-lg text-white flex items-center gap-1 cursor-pointer transition-all"
         >
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="w-3 h-3 text-[#F2B866]" />
           <span>Add City</span>
         </button>
       </div>
 
-      {/* Preset Quick Add Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none w-full">
-        <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest shrink-0 mr-1">
+      {/* Quick Add Atmospheric Links */}
+      <div className="flex items-center gap-x-2.5 gap-y-1 flex-wrap text-xs">
+        <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">
           Quick Add:
         </span>
         {PRESET_SUGGESTIONS.map((preset) => {
@@ -211,139 +197,136 @@ export const WorldClock: React.FC<WorldClockProps> = ({ is24Hour }) => {
           return (
             <button
               key={preset.id}
+              type="button"
               disabled={isAdded}
               onClick={() => addCity(preset)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all shrink-0 cursor-pointer min-h-[32px] ${
+              className={`font-mono text-[11px] transition-colors ${
                 isAdded
-                  ? 'bg-white/5 border-white/10 text-white/30 cursor-not-allowed'
-                  : 'bg-white/[0.03] hover:bg-white/10 border-white/10 text-white/80'
+                  ? 'text-white/25 cursor-not-allowed'
+                  : 'text-white/75 hover:text-[#F2B866] cursor-pointer'
               }`}
             >
-              + {preset.name}
+              +{preset.name}
             </button>
           );
         })}
       </div>
 
-      {/* Search Input Dropdown */}
-      {showSearch && (
-        <div ref={dropdownRef} className="relative w-full max-w-xl my-2 z-20">
-          <div className="backdrop-blur-md px-3.5 py-2.5 flex items-center gap-2.5 border rounded-2xl bg-white/[0.04] border-white/10 text-white">
-            {isSearching ? (
-              <Loader2 className="w-4 h-4 text-sky-400 animate-spin shrink-0" />
-            ) : (
-              <Search className="w-4 h-4 text-white/40 shrink-0" />
-            )}
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search world city (e.g. Paris, Sydney, Tokyo)..."
-              className="w-full bg-transparent text-sm focus:outline-none text-white placeholder-white/40 font-semibold"
-              autoFocus
-            />
-            {query && (
-              <button onClick={() => setQuery('')} className="p-1 text-white/40 hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Results list */}
-          {searchResults.length > 0 && (
-            <div className="absolute top-full left-0 right-0 mt-2 backdrop-blur-xl p-2 border rounded-2xl bg-[#090b13]/95 border-white/10 shadow-2xl z-30 divide-y divide-white/5">
-              {searchResults.map((loc) => (
+      <AnimatePresence>
+        {showSearch && (
+          <motion.div
+            ref={dropdownRef}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            className="relative w-full z-20"
+          >
+            <div className="flex items-center gap-2 border-b border-white/30 focus-within:border-[#F2B866] pb-1.5 transition-colors">
+              {isSearching ? (
+                <Loader2 className="w-4 h-4 text-[#F2B866] animate-spin shrink-0" />
+              ) : (
+                <Search className="w-4 h-4 text-white/50 shrink-0" />
+              )}
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search world city..."
+                className="w-full bg-transparent text-sm focus:outline-none text-white placeholder:text-white/40"
+                autoFocus
+              />
+              {query && (
                 <button
-                  key={loc.id}
-                  onClick={() => addCity(loc)}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-white/10 text-white transition-colors cursor-pointer"
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="p-1 text-white/45 hover:text-white cursor-pointer"
                 >
-                  <div className="flex items-center gap-2">
-                    <MapPin className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                    <div>
-                      <div className="text-sm font-bold">{loc.name}</div>
-                      <div className="text-xs text-white/50">
-                        {[loc.admin1, loc.country].filter(Boolean).join(', ')}
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {searchResults.length > 0 && (
+              <div className="absolute top-full left-0 right-0 mt-2 bg-[#081529]/95 backdrop-blur-2xl border border-white/18 rounded-xl shadow-2xl z-30 divide-y divide-white/10 overflow-hidden">
+                {searchResults.map((loc) => (
+                  <button
+                    key={loc.id}
+                    type="button"
+                    onClick={() => addCity(loc)}
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 text-left hover:bg-white/[0.08] text-white transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <MapPin className="w-3.5 h-3.5 text-[#F2B866] shrink-0" />
+                      <div>
+                        <div className="text-sm font-medium text-white">{loc.name}</div>
+                        <div className="text-xs text-white/55">
+                          {[loc.admin1, loc.country].filter(Boolean).join(', ')}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <span className="text-[10px] font-mono text-sky-300 bg-white/5 px-2 py-0.5 rounded shrink-0">
-                    {loc.timezone || 'UTC'}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+                    <span className="font-mono text-[10px] text-white/50 shrink-0">
+                      {loc.timezone || 'UTC'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* World Clock Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 w-full">
-        {cities.map((city) => {
+      {/* World Clock Hairline List */}
+      <ul className="divide-y divide-white/10">
+        {cities.map((city, idx) => {
           const { formattedTime, seconds, ampm, isCityDay, diffLabel } = getCityTimeData(city.timezone);
 
           return (
-            <div
+            <motion.li
               key={city.id}
-              className="glass p-3.5 sm:p-5 rounded-2xl border border-white/10 shadow-md relative group hover:border-sky-400/30 transition-all flex flex-col justify-between w-full"
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.28, delay: idx * 0.04 }}
+              className="py-4 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 group hover:bg-white/[0.05] transition-colors"
             >
-              {/* Card Header */}
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-sm sm:text-base font-bold text-white tracking-wide truncate">{city.name}</h3>
-                  <p className="text-xs text-white/50 font-medium truncate">
-                    {[city.admin1, city.country].filter(Boolean).join(', ')}
-                  </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  {isCityDay ? (
+                    <Sun className="w-3.5 h-3.5 text-[#F2B866] shrink-0" />
+                  ) : (
+                    <Moon className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                  )}
+                  <h3 className="font-display text-xl font-semibold text-white truncate">
+                    {city.name}
+                  </h3>
                 </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {/* Day / Night pill */}
-                  <div
-                    className={`p-1.5 rounded-full border ${
-                      isCityDay
-                        ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-                        : 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300'
-                    }`}
-                    title={isCityDay ? 'Daytime in location' : 'Nighttime in location'}
-                  >
-                    {isCityDay ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-                  </div>
-
-                  {/* Remove Button */}
-                  <button
-                    onClick={() => removeCity(city.id)}
-                    className="p-1.5 rounded-full hover:bg-rose-500/20 text-white/30 hover:text-rose-400 transition-colors cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center"
-                    title={`Remove ${city.name}`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <p className="font-mono text-[10px] text-white/55 mt-0.5 truncate">
+                  {[city.admin1, city.country].filter(Boolean).join(', ')} · {diffLabel}
+                </p>
               </div>
 
-              {/* Time Display */}
-              <div className="pt-3 flex items-baseline justify-between w-full">
-                <div className="flex items-baseline gap-1 font-mono">
-                  <span className="text-2xl sm:text-4xl font-light text-white tracking-tight">
-                    {formattedTime}
-                  </span>
-                  <span className="text-xs font-semibold text-sky-400">
-                    :{seconds}
-                  </span>
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="font-mono text-right tabular-nums">
+                  <span className="text-lg font-bold text-white">{formattedTime}</span>
+                  <span className="text-xs text-[#F2B866]">:{seconds}</span>
                   {ampm && (
-                    <span className="text-[10px] sm:text-xs font-bold text-white/60 ml-0.5 sm:ml-1 uppercase">
-                      {ampm}
-                    </span>
+                    <span className="text-[10px] text-white/55 ml-1 uppercase">{ampm}</span>
                   )}
                 </div>
 
-                <span className="text-[10px] sm:text-[11px] font-semibold text-sky-300 bg-sky-500/10 px-2 sm:px-2.5 py-1 rounded-full border border-sky-400/20 shrink-0">
-                  {diffLabel}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => removeCity(city.id)}
+                  className="p-1 text-white/30 hover:text-rose-300 transition-colors cursor-pointer"
+                  title={`Remove ${city.name}`}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
               </div>
-            </div>
+            </motion.li>
           );
         })}
-      </div>
+      </ul>
     </section>
   );
 };

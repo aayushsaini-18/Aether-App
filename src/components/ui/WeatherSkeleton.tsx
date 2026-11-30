@@ -1,49 +1,46 @@
 import React from 'react';
-import { Card } from './Card';
-import { Skeleton } from './Skeleton';
 
 export const WeatherSkeleton: React.FC = () => {
   return (
-    <div id="weather-skeleton-container" className="space-y-6 my-4 animate-fadeIn">
-      {/* Hero Current Weather Skeleton */}
-      <Card className="p-8 lg:p-10">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8">
-          <div className="space-y-4 w-full lg:w-2/3">
-            <div className="flex items-center gap-3">
-              <Skeleton className="h-6 w-32 rounded-full" />
-              <Skeleton className="h-6 w-24 rounded-full" />
-            </div>
-            <Skeleton className="h-28 w-64 rounded-2xl" />
-            <Skeleton className="h-6 w-48 rounded-lg" />
+    <div id="weather-skeleton-container" className="space-y-6 flex-1 animate-fadeIn">
+      {/* Hero Skeleton */}
+      <div className="weather-glass p-7 sm:p-10 space-y-5">
+        <div className="h-3 w-48 bg-white/15 rounded animate-pulse" />
+        <div className="h-14 w-64 bg-white/15 rounded animate-pulse" />
+        <div className="flex items-center gap-6">
+          <div className="h-24 w-40 bg-white/15 rounded animate-pulse" />
+          <div className="space-y-2.5">
+            <div className="h-6 w-36 bg-white/15 rounded animate-pulse" />
+            <div className="h-4 w-52 bg-white/10 rounded animate-pulse" />
           </div>
-          <Skeleton className="w-32 h-32 rounded-3xl shrink-0" />
         </div>
-      </Card>
+      </div>
 
-      {/* Hourly Forecast Skeleton */}
-      <Card className="p-6">
-        <Skeleton className="h-5 w-36 mb-4 rounded-lg" />
-        <div className="flex gap-3 overflow-x-auto pb-2">
-          {[1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <Skeleton key={i} className="h-28 min-w-[75px] rounded-2xl shrink-0" />
+      {/* Hourly Strip Skeleton */}
+      <div className="weather-glass p-5 sm:p-6">
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-3">
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+            <div key={i} className="h-24 bg-white/10 rounded-xl animate-pulse" />
           ))}
         </div>
-      </Card>
+      </div>
 
-      {/* Grid & Chart Skeleton */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="p-6">
-          <Skeleton className="h-5 w-40 mb-4 rounded-lg" />
-          <Skeleton className="h-44 w-full rounded-2xl" />
-        </Card>
-        <Card className="p-6">
-          <Skeleton className="h-5 w-40 mb-4 rounded-lg" />
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      {/* Bento Grid Skeleton */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 weather-glass p-6 space-y-4">
+          <div className="h-4 w-36 bg-white/15 rounded animate-pulse" />
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-10 w-full bg-white/10 rounded animate-pulse" />
+          ))}
+        </div>
+        <div className="lg:col-span-5 weather-glass p-6 space-y-4">
+          <div className="h-4 w-40 bg-white/15 rounded animate-pulse" />
+          <div className="grid grid-cols-2 gap-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <Skeleton key={i} className="h-24 rounded-2xl" />
+              <div key={i} className="h-20 bg-white/10 rounded-xl animate-pulse" />
             ))}
           </div>
-        </Card>
+        </div>
       </div>
     </div>
   );

@@ -17,6 +17,16 @@ export type WeatherVisualStateId =
 
 export type DayPeriod = 'morning' | 'midday' | 'afternoon' | 'sunrise' | 'sunset' | 'night';
 
+export type AtmospherePreviewMode =
+  | 'live'
+  | 'sunny'
+  | 'partly-cloudy'
+  | 'rain'
+  | 'storm'
+  | 'snow'
+  | 'sunset'
+  | 'night';
+
 export interface WeatherVisualState {
   id: WeatherVisualStateId;
   label: string;
@@ -30,6 +40,9 @@ export interface WeatherVisualState {
   hasStars: boolean;
   hasSunRays: boolean;
   dayPeriod: DayPeriod;
+  windSpeed: number;
+  windDirection: number;
+  cloudTint: 'day' | 'golden' | 'storm' | 'night' | 'snow';
 }
 
 export interface SolarPhysicsResult {
@@ -58,9 +71,9 @@ export interface SolarPhysicsResult {
 }
 
 /**
-  * Computes exact solar mechanics, trajectory, sky lighting & horizon ambient
-  * continuously based on real location time relative to sunrise/sunset timestamps.
-  */
+ * Computes exact solar mechanics, trajectory, sky lighting & horizon ambient
+ * continuously based on real location time relative to sunrise/sunset timestamps.
+ */
 export function computeSolarPhysics(
   currentTimeStr?: string,
   sunriseStr?: string,
@@ -102,7 +115,10 @@ export function computeSolarPhysics(
 
     curMs = now.getTime();
     riseMs = new Date(year, month, date, 6, 0, 0).getTime();
-    setMs = new Date(year, month, date, 20, 0, 0).getTime();
+    setMs = new Date(year, month, date, 19, 30, 0).getTime();
+    if (!isDayDefault && curMs >= riseMs && curMs <= setMs) {
+      curMs = new Date(year, month, date, 22, 30, 0).getTime();
+    }
   }
 
   const dayDurationMs = Math.max(36000000, setMs - riseMs);
@@ -114,38 +130,38 @@ export function computeSolarPhysics(
   } else if (curMs > setMs) {
     progress = 1.0 + (curMs - setMs) / TWILIGHT_MS; // 1.0 to 2.0+
   } else {
-    progress = - (riseMs - curMs) / TWILIGHT_MS; // -1.0+ to 0.0
+    progress = -(riseMs - curMs) / TWILIGHT_MS; // -1.0+ to 0.0
   }
 
-  const isSunrise = progress >= -0.8 && progress < 0.12;
-  const isSunset = progress >= 0.88 && progress <= 1.8;
+  const isSunrise = progress >= -0.8 && progress < 0.14;
+  const isSunset = progress >= 0.86 && progress <= 1.8;
   const isDay = progress >= 0.0 && progress <= 1.0;
   const isTwilight = (progress >= 1.0 && progress <= 1.8) || (progress >= -0.8 && progress < 0.0);
   const isNight = progress < -0.8 || progress > 1.8;
 
   let dayPeriod: DayPeriod = 'midday';
   if (isNight) dayPeriod = 'night';
-  else if (progress < 0.05) dayPeriod = 'sunrise';
-  else if (progress < 0.28) dayPeriod = 'morning';
+  else if (progress < 0.08) dayPeriod = 'sunrise';
+  else if (progress < 0.3) dayPeriod = 'morning';
   else if (progress < 0.72) dayPeriod = 'midday';
-  else if (progress < 0.95) dayPeriod = 'afternoon';
+  else if (progress < 0.9) dayPeriod = 'afternoon';
   else dayPeriod = 'sunset';
 
-  // Smooth arc across the sky
+  // Smooth arc across the upper sky
   let sunX = 50;
   let sunY = 18;
 
   if (progress >= 0.0 && progress <= 1.0) {
     sunX = 16 + progress * 68; // 16% to 84%
-    sunY = 48 - Math.sin(progress * Math.PI) * 36; // 48% at horizon to 12% at noon
+    sunY = 44 - Math.sin(progress * Math.PI) * 30; // 44% near horizon to 14% at noon
   } else if (progress < 0.0) {
     const clampedP = Math.max(-1.0, progress);
     sunX = 16 + clampedP * 8;
-    sunY = 48 - clampedP * 12;
+    sunY = 44 - clampedP * 12;
   } else {
     const clampedP = Math.min(2.0, progress);
     sunX = 84 + (clampedP - 1.0) * 8;
-    sunY = 48 + (clampedP - 1.0) * 12;
+    sunY = 44 + (clampedP - 1.0) * 12;
   }
 
   // Sun Opacity
@@ -174,60 +190,58 @@ export function computeSolarPhysics(
 
   // Calculate Astronomical Moon Position & Trajectory
   const lat = latitude ?? 40.7128;
-  const lng = longitude ?? -74.0060;
+  const lng = longitude ?? -74.006;
   const targetDate = new Date(curMs);
   const moonData = calculateMoonData(targetDate, lat, lng, undefined, moonriseStr, moonsetStr);
 
-  const moonX = moonData.moonX;
-  const moonY = moonData.moonY;
-  const moonOpacity = moonData.moonOpacity;
-  const moonPhaseFraction = moonData.phaseFraction;
-  const moonIlluminationPercent = moonData.illuminationPercent;
-  const moonPhaseName = moonData.phaseName;
-  const isMoonUp = moonData.isMoonUp;
-
   // Horizon Glow Opacity & Gradient
   let horizonGlowOpacity = 0;
-  let horizonGlowGradient = 'from-amber-500/30 via-rose-500/20 to-transparent';
+  let horizonGlowGradient = 'from-amber-400/35 via-orange-400/20 to-transparent';
 
   if (progress >= -0.8 && progress < 0.2) {
     const norm = Math.sin(((progress + 0.8) / 1.0) * Math.PI);
-    horizonGlowOpacity = norm * 0.85;
-    horizonGlowGradient = 'from-amber-400/40 via-orange-500/25 via-rose-500/15 to-transparent';
+    horizonGlowOpacity = norm * 0.92;
+    horizonGlowGradient = 'from-amber-300/50 via-orange-400/30 via-rose-400/18 to-transparent';
   } else if (progress >= 0.8 && progress <= 1.8) {
     const norm = Math.sin(((progress - 0.8) / 1.0) * Math.PI);
-    horizonGlowOpacity = norm * 0.90;
-    horizonGlowGradient = 'from-rose-500/45 via-amber-500/30 via-purple-600/20 to-transparent';
+    horizonGlowOpacity = norm * 0.95;
+    horizonGlowGradient = 'from-orange-400/50 via-rose-500/32 via-purple-600/20 to-transparent';
   } else if (progress >= 0.2 && progress < 0.8) {
-    horizonGlowOpacity = 0.22;
-    horizonGlowGradient = 'from-sky-300/20 via-amber-100/10 to-transparent';
+    horizonGlowOpacity = 0.32;
+    horizonGlowGradient = 'from-sky-200/30 via-sky-300/14 to-transparent';
   }
 
-  // Sky Gradient
-  let skyGradient = 'from-[#060a14] via-[#040810] to-[#020408]';
-  let ambientLightColor = 'rgba(56, 189, 248, 0.15)';
+  // Authentic Time-of-Day Sky Gradients (Luminous Cerulean Day, Golden Hour, Velvety Midnight)
+  let skyGradient = 'from-[#040917] via-[#0a1630] to-[#13254a]';
+  let ambientLightColor = 'rgba(56, 189, 248, 0.2)';
 
   if (isNight) {
-    skyGradient = 'from-[#060a14] via-[#040810] to-[#020408]';
-    ambientLightColor = 'rgba(56, 189, 248, 0.15)';
-  } else if (progress < 0.0) {
-    skyGradient = 'from-[#091124] via-[#1a1738] via-[#3a1d35] to-[#080c1a]';
-    ambientLightColor = 'rgba(251, 146, 60, 0.35)';
-  } else if (progress < 0.25) {
-    skyGradient = 'from-[#0c2242] via-[#0e2c52] to-[#061224]';
-    ambientLightColor = 'rgba(251, 191, 36, 0.30)';
-  } else if (progress < 0.75) {
-    skyGradient = 'from-[#0f284a] via-[#0b1d36] to-[#050b18]';
-    ambientLightColor = 'rgba(56, 189, 248, 0.28)';
-  } else if (progress < 0.92) {
-    skyGradient = 'from-[#122340] via-[#192742] to-[#08101f]';
+    skyGradient = 'from-[#040917] via-[#0a1630] to-[#13254a]';
+    ambientLightColor = 'rgba(56, 189, 248, 0.16)';
+  } else if (progress < 0.08) {
+    // Dawn / Sunrise
+    skyGradient = 'from-[#1a2954] via-[#7c415e] via-[#d87c54] to-[#efc07c]';
+    ambientLightColor = 'rgba(251, 146, 60, 0.38)';
+  } else if (progress < 0.28) {
+    // Crisp Morning Sky
+    skyGradient = 'from-[#125394] via-[#2b7ec4] to-[#6cb4e8]';
+    ambientLightColor = 'rgba(251, 191, 36, 0.32)';
+  } else if (progress < 0.72) {
+    // Bright Clear Midday Azure
+    skyGradient = 'from-[#0d4a8e] via-[#1f74bd] to-[#5aa5df]';
+    ambientLightColor = 'rgba(56, 189, 248, 0.32)';
+  } else if (progress < 0.88) {
+    // Warm Golden Afternoon
+    skyGradient = 'from-[#174b87] via-[#3472ad] to-[#87a9cc]';
     ambientLightColor = 'rgba(245, 158, 11, 0.32)';
   } else if (progress <= 1.15) {
-    skyGradient = 'from-[#1a1738] via-[#3d1a36] via-[#4d202d] to-[#0a0d1d]';
-    ambientLightColor = 'rgba(244, 63, 94, 0.38)';
+    // Sunset / Golden Dusk
+    skyGradient = 'from-[#17214a] via-[#6e365c] via-[#c9614b] to-[#efa65f]';
+    ambientLightColor = 'rgba(244, 63, 94, 0.4)';
   } else {
-    skyGradient = 'from-[#0c1026] via-[#16122b] via-[#1e132e] to-[#060814]';
-    ambientLightColor = 'rgba(168, 85, 247, 0.25)';
+    // Deep Twilight
+    skyGradient = 'from-[#0b122b] via-[#1c234b] to-[#322d54]';
+    ambientLightColor = 'rgba(139, 92, 246, 0.25)';
   }
 
   return {
@@ -242,13 +256,13 @@ export function computeSolarPhysics(
     sunY,
     sunOpacity,
     starOpacity,
-    moonX,
-    moonY,
-    moonOpacity,
-    moonPhaseFraction,
-    moonIlluminationPercent,
-    moonPhaseName,
-    isMoonUp,
+    moonX: moonData.moonX,
+    moonY: moonData.moonY,
+    moonOpacity: moonData.moonOpacity,
+    moonPhaseFraction: moonData.phaseFraction,
+    moonIlluminationPercent: moonData.illuminationPercent,
+    moonPhaseName: moonData.phaseName,
+    isMoonUp: moonData.isMoonUp,
     horizonGlowOpacity,
     horizonGlowGradient,
     skyGradient,
@@ -256,11 +270,6 @@ export function computeSolarPhysics(
   };
 }
 
-/**
- * Calculates whether the current time is around sunrise or sunset.
- * Sunrise window: [-45 min, +45 min] around sunrise time.
- * Sunset window: [-45 min, +45 min] around sunset time.
- */
 export function getTimePhase(
   currentTimeStr?: string,
   sunriseStr?: string,
@@ -284,18 +293,11 @@ export function getTimePhase(
     const riseMs = riseDate.getTime();
     const setMs = setDate.getTime();
 
-    const WINDOW_MS = 45 * 60 * 1000; // 45 minutes
+    const WINDOW_MS = 45 * 60 * 1000;
 
-    if (Math.abs(curMs - riseMs) <= WINDOW_MS) {
-      return 'sunrise';
-    }
-    if (Math.abs(curMs - setMs) <= WINDOW_MS) {
-      return 'sunset';
-    }
-
-    if (curMs > riseMs && curMs < setMs) {
-      return 'day';
-    }
+    if (Math.abs(curMs - riseMs) <= WINDOW_MS) return 'sunrise';
+    if (Math.abs(curMs - setMs) <= WINDOW_MS) return 'sunset';
+    if (curMs > riseMs && curMs < setMs) return 'day';
     return 'night';
   } catch {
     return isDayDefault ? 'day' : 'night';
@@ -331,20 +333,22 @@ export function getDayPeriod(
 
 export function computeWeatherVisualState(weatherData?: WeatherData | null): WeatherVisualState {
   if (!weatherData || !weatherData.current) {
-    // Default fallback state: clear night
     return {
-      id: 'clear-night',
+      id: 'clear-day',
       label: 'Clear Sky',
-      gradient: 'from-[#060a14] via-[#040810] to-[#020408]',
-      ambientLightColor: 'rgba(56, 189, 248, 0.15)',
-      cloudDensity: 'none',
+      gradient: 'from-[#0d4a8e] via-[#1f74bd] to-[#5aa5df]',
+      ambientLightColor: 'rgba(56, 189, 248, 0.25)',
+      cloudDensity: 'light',
       precipitation: 'none',
-      celestial: 'moon',
+      celestial: 'sun',
       hasFog: false,
       hasLightning: false,
-      hasStars: true,
-      hasSunRays: false,
-      dayPeriod: 'night',
+      hasStars: false,
+      hasSunRays: true,
+      dayPeriod: 'midday',
+      windSpeed: 10,
+      windDirection: 240,
+      cloudTint: 'day',
     };
   }
 
@@ -353,6 +357,8 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
   const isDay = current.isDay ?? true;
   const cloudCover = current.cloudCover ?? 0;
   const rain = current.rain ?? 0;
+  const windSpeed = current.windSpeed ?? 10;
+  const windDirection = current.windDirection ?? 240;
 
   const todayDaily = daily && daily.length > 0 ? daily[0] : null;
   const timePhase = getTimePhase(current.time, todayDaily?.sunrise, todayDaily?.sunset, isDay);
@@ -363,8 +369,8 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
     return {
       id: 'thunderstorm',
       label: 'Thunderstorm',
-      gradient: 'from-[#0f1122] via-[#090b16] to-[#04050a]',
-      ambientLightColor: 'rgba(168, 85, 247, 0.25)',
+      gradient: 'from-[#0c1322] via-[#182236] to-[#233148]',
+      ambientLightColor: 'rgba(147, 197, 253, 0.28)',
       cloudDensity: 'heavy',
       precipitation: 'thunder',
       celestial: 'none',
@@ -373,6 +379,9 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
       hasStars: false,
       hasSunRays: false,
       dayPeriod,
+      windSpeed: Math.max(windSpeed, 28),
+      windDirection,
+      cloudTint: 'storm',
     };
   }
 
@@ -381,8 +390,10 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
     return {
       id: 'heavy-rain',
       label: 'Heavy Rain',
-      gradient: 'from-[#08182d] via-[#050f1d] to-[#02060c]',
-      ambientLightColor: 'rgba(56, 189, 248, 0.2)',
+      gradient: isDay
+        ? 'from-[#162538] via-[#24374d] to-[#344b63]'
+        : 'from-[#08101c] via-[#111e30] to-[#192b42]',
+      ambientLightColor: 'rgba(56, 189, 248, 0.22)',
       cloudDensity: 'heavy',
       precipitation: 'heavy-rain',
       celestial: 'none',
@@ -391,39 +402,44 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
       hasStars: false,
       hasSunRays: false,
       dayPeriod,
+      windSpeed: Math.max(windSpeed, 20),
+      windDirection,
+      cloudTint: 'storm',
     };
   }
 
   // 3. REGULAR RAIN / DRIZZLE (WMO 51-63, 80, 81) OR rain > 0
   if ((code >= 51 && code <= 63) || code === 80 || code === 81 || rain > 0) {
-    const stateId = isDay ? 'rain' : 'rain';
     return {
-      id: stateId,
+      id: 'rain',
       label: 'Rain',
       gradient: isDay
-        ? 'from-[#0c223a] via-[#081728] to-[#040a12]'
-        : 'from-[#051120] via-[#030b15] to-[#020509]',
-      ambientLightColor: 'rgba(56, 189, 248, 0.18)',
-      cloudDensity: 'medium',
+        ? 'from-[#1d2f45] via-[#2d455e] to-[#46617a]'
+        : 'from-[#091220] via-[#112036] to-[#1b2f4a]',
+      ambientLightColor: 'rgba(56, 189, 248, 0.2)',
+      cloudDensity: 'heavy',
       precipitation: 'light-rain',
       celestial: isDay ? 'none' : 'moon',
       hasFog: false,
       hasLightning: false,
-      hasStars: !isDay,
+      hasStars: false,
       hasSunRays: false,
       dayPeriod,
+      windSpeed: Math.max(windSpeed, 14),
+      windDirection,
+      cloudTint: 'storm',
     };
   }
 
-  // 4. SNOW (WMO 71-75)
-  if (code >= 71 && code <= 75) {
+  // 4. SNOW (WMO 71-77, 85, 86)
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
     return {
       id: 'snow',
       label: 'Snow',
       gradient: isDay
-        ? 'from-[#12233b] via-[#0d1a2c] to-[#060c15]'
-        : 'from-[#0a1222] via-[#060b15] to-[#020408]',
-      ambientLightColor: 'rgba(224, 242, 254, 0.25)',
+        ? 'from-[#2e4663] via-[#4d6988] to-[#7c97b3]'
+        : 'from-[#0a1526] via-[#15243b] to-[#1f3352]',
+      ambientLightColor: 'rgba(224, 242, 254, 0.28)',
       cloudDensity: 'medium',
       precipitation: 'snow',
       celestial: isDay ? 'none' : 'moon',
@@ -432,6 +448,9 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
       hasStars: !isDay,
       hasSunRays: false,
       dayPeriod,
+      windSpeed,
+      windDirection,
+      cloudTint: 'snow',
     };
   }
 
@@ -440,8 +459,10 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
     return {
       id: 'fog',
       label: 'Foggy',
-      gradient: 'from-[#151f2e] via-[#0f1723] to-[#060a10]',
-      ambientLightColor: 'rgba(148, 163, 184, 0.2)',
+      gradient: isDay
+        ? 'from-[#344454] via-[#506273] to-[#738494]'
+        : 'from-[#0f1724] via-[#1b2738] to-[#28364a]',
+      ambientLightColor: 'rgba(148, 163, 184, 0.24)',
       cloudDensity: 'medium',
       precipitation: 'none',
       celestial: 'none',
@@ -450,6 +471,9 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
       hasStars: false,
       hasSunRays: false,
       dayPeriod,
+      windSpeed,
+      windDirection,
+      cloudTint: isDay ? 'day' : 'night',
     };
   }
 
@@ -458,9 +482,9 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
     return {
       id: 'sunrise',
       label: 'Sunrise',
-      gradient: 'from-[#1e1328] via-[#3a1d33] via-[#73303c] to-[#0c1326]',
-      ambientLightColor: 'rgba(251, 146, 60, 0.35)',
-      cloudDensity: cloudCover > 40 ? 'light' : 'none',
+      gradient: 'from-[#1a2954] via-[#7c415e] via-[#d87c54] to-[#efc07c]',
+      ambientLightColor: 'rgba(251, 146, 60, 0.38)',
+      cloudDensity: cloudCover > 25 ? 'light' : 'none',
       precipitation: 'none',
       celestial: 'rising-sun',
       hasFog: false,
@@ -468,6 +492,9 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
       hasStars: true,
       hasSunRays: true,
       dayPeriod: 'sunrise',
+      windSpeed,
+      windDirection,
+      cloudTint: 'golden',
     };
   }
 
@@ -475,9 +502,9 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
     return {
       id: 'sunset',
       label: 'Sunset',
-      gradient: 'from-[#181026] via-[#34182f] via-[#652636] to-[#080d1a]',
-      ambientLightColor: 'rgba(244, 63, 94, 0.35)',
-      cloudDensity: cloudCover > 40 ? 'light' : 'none',
+      gradient: 'from-[#17214a] via-[#6e365c] via-[#c9614b] to-[#efa65f]',
+      ambientLightColor: 'rgba(244, 63, 94, 0.38)',
+      cloudDensity: cloudCover > 25 ? 'light' : 'none',
       precipitation: 'none',
       celestial: 'setting-sun',
       hasFog: false,
@@ -485,6 +512,9 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
       hasStars: true,
       hasSunRays: true,
       dayPeriod: 'sunset',
+      windSpeed,
+      windDirection,
+      cloudTint: 'golden',
     };
   }
 
@@ -494,9 +524,9 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
       id: 'cloudy',
       label: 'Overcast',
       gradient: isDay
-        ? 'from-[#131f32] via-[#0d1624] to-[#050910]'
-        : 'from-[#080d18] via-[#050810] to-[#020408]',
-      ambientLightColor: 'rgba(56, 189, 248, 0.12)',
+        ? 'from-[#314155] via-[#4a5d73] to-[#6c7f94]'
+        : 'from-[#0d1422] via-[#162033] to-[#1f2c42]',
+      ambientLightColor: 'rgba(148, 163, 184, 0.2)',
       cloudDensity: 'heavy',
       precipitation: 'none',
       celestial: 'none',
@@ -505,6 +535,9 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
       hasStars: false,
       hasSunRays: false,
       dayPeriod,
+      windSpeed,
+      windDirection,
+      cloudTint: isDay ? 'storm' : 'night',
     };
   }
 
@@ -513,17 +546,17 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
     if (isDay) {
       const dayGradient =
         dayPeriod === 'morning'
-          ? 'from-[#0b1e38] via-[#0e2746] to-[#06101e]'
+          ? 'from-[#1a558c] via-[#367eb5] to-[#74a9d4]'
           : dayPeriod === 'afternoon'
-          ? 'from-[#0f223f] via-[#142644] to-[#06101e]'
-          : 'from-[#0e1d35] via-[#0a1426] to-[#040810]';
+          ? 'from-[#1e5082] via-[#3d76ab] to-[#87aacc]'
+          : 'from-[#19538a] via-[#3579b3] to-[#72a7d4]';
 
       return {
         id: 'partly-cloudy-day',
         label: 'Partly Cloudy',
         gradient: dayGradient,
-        ambientLightColor: 'rgba(56, 189, 248, 0.25)',
-        cloudDensity: 'light',
+        ambientLightColor: 'rgba(56, 189, 248, 0.28)',
+        cloudDensity: 'medium',
         precipitation: 'none',
         celestial: 'sun',
         hasFog: false,
@@ -531,40 +564,46 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
         hasStars: false,
         hasSunRays: true,
         dayPeriod,
-      };
-    } else {
-      return {
-        id: 'partly-cloudy-night',
-        label: 'Partly Cloudy Night',
-        gradient: 'from-[#0a1224] via-[#060b17] to-[#020408]',
-        ambientLightColor: 'rgba(129, 140, 248, 0.2)',
-        cloudDensity: 'light',
-        precipitation: 'none',
-        celestial: 'moon',
-        hasFog: false,
-        hasLightning: false,
-        hasStars: true,
-        hasSunRays: false,
-        dayPeriod,
+        windSpeed,
+        windDirection,
+        cloudTint: 'day',
       };
     }
+
+    return {
+      id: 'partly-cloudy-night',
+      label: 'Partly Cloudy Night',
+      gradient: 'from-[#060e1f] via-[#0e1d38] to-[#182d52]',
+      ambientLightColor: 'rgba(129, 140, 248, 0.22)',
+      cloudDensity: 'light',
+      precipitation: 'none',
+      celestial: 'moon',
+      hasFog: false,
+      hasLightning: false,
+      hasStars: true,
+      hasSunRays: false,
+      dayPeriod,
+      windSpeed,
+      windDirection,
+      cloudTint: 'night',
+    };
   }
 
   // 9. CLEAR DAY (WMO 0, 1)
   if (isDay) {
     const dayGradient =
       dayPeriod === 'morning'
-        ? 'from-[#0b1e38] via-[#0e2746] to-[#06101e]'
+        ? 'from-[#125394] via-[#2b7ec4] to-[#6cb4e8]'
         : dayPeriod === 'afternoon'
-        ? 'from-[#0f223f] via-[#142644] to-[#06101e]'
-        : 'from-[#0f2442] via-[#0b1a30] to-[#050910]';
+        ? 'from-[#174b87] via-[#3472ad] to-[#87a9cc]'
+        : 'from-[#0d4a8e] via-[#1f74bd] to-[#5aa5df]';
 
     return {
       id: 'clear-day',
       label: 'Clear Day',
       gradient: dayGradient,
-      ambientLightColor: 'rgba(251, 191, 36, 0.28)',
-      cloudDensity: 'none',
+      ambientLightColor: 'rgba(251, 191, 36, 0.32)',
+      cloudDensity: code === 1 ? 'light' : 'none',
       precipitation: 'none',
       celestial: 'sun',
       hasFog: false,
@@ -572,6 +611,9 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
       hasStars: false,
       hasSunRays: true,
       dayPeriod,
+      windSpeed,
+      windDirection,
+      cloudTint: 'day',
     };
   }
 
@@ -579,8 +621,8 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
   return {
     id: 'clear-night',
     label: 'Clear Night',
-    gradient: 'from-[#060b18] via-[#040710] to-[#020408]',
-    ambientLightColor: 'rgba(56, 189, 248, 0.15)',
+    gradient: 'from-[#040917] via-[#0a1630] to-[#13254a]',
+    ambientLightColor: 'rgba(56, 189, 248, 0.16)',
     cloudDensity: 'none',
     precipitation: 'none',
     celestial: 'moon',
@@ -589,5 +631,336 @@ export function computeWeatherVisualState(weatherData?: WeatherData | null): Wea
     hasStars: true,
     hasSunRays: false,
     dayPeriod,
+    windSpeed,
+    windDirection,
+    cloudTint: 'night',
+  };
+}
+
+/**
+ * Resolves the final visual state and solar physics, allowing an optional interactive
+ * preview mode while keeping 'live' 100% driven by real weather & astronomical time.
+ */
+export function resolveAtmosphereScene(
+  weatherData: WeatherData | null | undefined,
+  elapsedMs: number,
+  previewMode: AtmospherePreviewMode = 'live'
+): {
+  visualState: WeatherVisualState;
+  solarPhysics: SolarPhysicsResult;
+  activeSkyGradient: string;
+} {
+  const baseVisual = computeWeatherVisualState(weatherData);
+  const baseSolar = computeSolarPhysics(
+    weatherData?.current?.time,
+    weatherData?.daily?.[0]?.sunrise,
+    weatherData?.daily?.[0]?.sunset,
+    weatherData?.current?.isDay ?? true,
+    elapsedMs,
+    weatherData?.location?.latitude,
+    weatherData?.location?.longitude,
+    weatherData?.daily?.[0]?.moonrise || weatherData?.current?.moonrise,
+    weatherData?.daily?.[0]?.moonset || weatherData?.current?.moonset
+  );
+
+  if (previewMode === 'live') {
+    // Use weather-specific sky gradient when clouds/rain/storm/snow/fog dominate,
+    // otherwise use the continuous real-time solar sky gradient.
+    const weatherOverridesSky =
+      baseVisual.precipitation !== 'none' ||
+      baseVisual.id === 'cloudy' ||
+      baseVisual.id === 'fog' ||
+      baseVisual.id === 'partly-cloudy-day';
+
+    const activeSkyGradient = weatherOverridesSky
+      ? baseVisual.gradient
+      : baseSolar.skyGradient || baseVisual.gradient;
+
+    // Attenuate sun/stars naturally when overcast, rainy, foggy, or stormy
+    const skyObscured =
+      baseVisual.precipitation === 'heavy-rain' ||
+      baseVisual.precipitation === 'thunder' ||
+      baseVisual.id === 'cloudy' ||
+      baseVisual.id === 'fog';
+
+    const partialObscured =
+      baseVisual.precipitation === 'light-rain' || baseVisual.precipitation === 'snow';
+
+    const adjustedSolar: SolarPhysicsResult = {
+      ...baseSolar,
+      sunOpacity: skyObscured
+        ? 0
+        : partialObscured
+        ? baseSolar.sunOpacity * 0.22
+        : baseVisual.cloudDensity === 'medium'
+        ? baseSolar.sunOpacity * 0.78
+        : baseSolar.sunOpacity,
+      starOpacity: skyObscured || partialObscured ? 0 : baseSolar.starOpacity,
+      moonOpacity: skyObscured
+        ? 0
+        : partialObscured
+        ? baseSolar.moonOpacity * 0.35
+        : baseSolar.moonOpacity,
+    };
+
+    return {
+      visualState: baseVisual,
+      solarPhysics: adjustedSolar,
+      activeSkyGradient,
+    };
+  }
+
+  // Interactive preview overrides so users can inspect every weather/time atmosphere
+  if (previewMode === 'sunny') {
+    const gradient = 'from-[#0d4a8e] via-[#1f74bd] to-[#5aa5df]';
+    return {
+      visualState: {
+        ...baseVisual,
+        id: 'clear-day',
+        label: 'Clear Sunny',
+        gradient,
+        cloudDensity: 'light',
+        precipitation: 'none',
+        celestial: 'sun',
+        hasFog: false,
+        hasLightning: false,
+        hasStars: false,
+        hasSunRays: true,
+        dayPeriod: 'midday',
+        windSpeed: Math.max(baseVisual.windSpeed, 14),
+        cloudTint: 'day',
+      },
+      solarPhysics: {
+        ...baseSolar,
+        dayPeriod: 'midday',
+        isDay: true,
+        isSunrise: false,
+        isSunset: false,
+        isTwilight: false,
+        isNight: false,
+        sunX: 74,
+        sunY: 16,
+        sunOpacity: 1,
+        starOpacity: 0,
+        moonOpacity: 0,
+        horizonGlowOpacity: 0.35,
+        horizonGlowGradient: 'from-sky-200/35 via-amber-100/12 to-transparent',
+        skyGradient: gradient,
+      },
+      activeSkyGradient: gradient,
+    };
+  }
+
+  if (previewMode === 'partly-cloudy') {
+    const gradient = 'from-[#1b548a] via-[#3d7db0] to-[#7aaad2]';
+    return {
+      visualState: {
+        ...baseVisual,
+        id: 'partly-cloudy-day',
+        label: 'Partly Cloudy & Breezy',
+        gradient,
+        cloudDensity: 'medium',
+        precipitation: 'none',
+        celestial: 'sun',
+        hasFog: false,
+        hasLightning: false,
+        hasStars: false,
+        hasSunRays: true,
+        dayPeriod: 'afternoon',
+        windSpeed: Math.max(baseVisual.windSpeed, 22),
+        cloudTint: 'day',
+      },
+      solarPhysics: {
+        ...baseSolar,
+        dayPeriod: 'afternoon',
+        isDay: true,
+        isSunrise: false,
+        isSunset: false,
+        isNight: false,
+        sunX: 72,
+        sunY: 20,
+        sunOpacity: 0.85,
+        starOpacity: 0,
+        moonOpacity: 0,
+        horizonGlowOpacity: 0.25,
+        horizonGlowGradient: 'from-sky-200/25 via-white/10 to-transparent',
+        skyGradient: gradient,
+      },
+      activeSkyGradient: gradient,
+    };
+  }
+
+  if (previewMode === 'rain') {
+    const gradient = 'from-[#18283b] via-[#263c54] to-[#3a546e]';
+    return {
+      visualState: {
+        ...baseVisual,
+        id: 'rain',
+        label: 'Steady Rainfall',
+        gradient,
+        cloudDensity: 'heavy',
+        precipitation: 'heavy-rain',
+        celestial: 'none',
+        hasFog: false,
+        hasLightning: false,
+        hasStars: false,
+        hasSunRays: false,
+        windSpeed: Math.max(baseVisual.windSpeed, 24),
+        cloudTint: 'storm',
+      },
+      solarPhysics: {
+        ...baseSolar,
+        sunOpacity: 0,
+        starOpacity: 0,
+        moonOpacity: 0,
+        horizonGlowOpacity: 0.15,
+        horizonGlowGradient: 'from-sky-400/20 to-transparent',
+        skyGradient: gradient,
+      },
+      activeSkyGradient: gradient,
+    };
+  }
+
+  if (previewMode === 'storm') {
+    const gradient = 'from-[#0b1120] via-[#162035] to-[#22304a]';
+    return {
+      visualState: {
+        ...baseVisual,
+        id: 'thunderstorm',
+        label: 'Thunderstorm',
+        gradient,
+        cloudDensity: 'heavy',
+        precipitation: 'thunder',
+        celestial: 'none',
+        hasFog: false,
+        hasLightning: true,
+        hasStars: false,
+        hasSunRays: false,
+        windSpeed: Math.max(baseVisual.windSpeed, 36),
+        cloudTint: 'storm',
+      },
+      solarPhysics: {
+        ...baseSolar,
+        sunOpacity: 0,
+        starOpacity: 0,
+        moonOpacity: 0,
+        horizonGlowOpacity: 0.12,
+        horizonGlowGradient: 'from-indigo-400/20 to-transparent',
+        skyGradient: gradient,
+      },
+      activeSkyGradient: gradient,
+    };
+  }
+
+  if (previewMode === 'snow') {
+    const gradient = 'from-[#283f5b] via-[#456382] to-[#7492b0]';
+    return {
+      visualState: {
+        ...baseVisual,
+        id: 'snow',
+        label: 'Snowfall',
+        gradient,
+        cloudDensity: 'medium',
+        precipitation: 'snow',
+        celestial: 'none',
+        hasFog: false,
+        hasLightning: false,
+        hasStars: false,
+        hasSunRays: false,
+        windSpeed: Math.max(baseVisual.windSpeed, 14),
+        cloudTint: 'snow',
+      },
+      solarPhysics: {
+        ...baseSolar,
+        sunOpacity: 0.18,
+        sunX: 68,
+        sunY: 22,
+        starOpacity: 0,
+        moonOpacity: 0,
+        horizonGlowOpacity: 0.28,
+        horizonGlowGradient: 'from-sky-100/30 to-transparent',
+        skyGradient: gradient,
+      },
+      activeSkyGradient: gradient,
+    };
+  }
+
+  if (previewMode === 'sunset') {
+    const gradient = 'from-[#17214a] via-[#6e365c] via-[#c9614b] to-[#efa65f]';
+    return {
+      visualState: {
+        ...baseVisual,
+        id: 'sunset',
+        label: 'Golden Sunset',
+        gradient,
+        cloudDensity: 'light',
+        precipitation: 'none',
+        celestial: 'setting-sun',
+        hasFog: false,
+        hasLightning: false,
+        hasStars: true,
+        hasSunRays: true,
+        dayPeriod: 'sunset',
+        windSpeed: Math.max(baseVisual.windSpeed, 12),
+        cloudTint: 'golden',
+      },
+      solarPhysics: {
+        ...baseSolar,
+        dayPeriod: 'sunset',
+        isDay: true,
+        isSunrise: false,
+        isSunset: true,
+        isTwilight: true,
+        isNight: false,
+        sunX: 78,
+        sunY: 34,
+        sunOpacity: 0.95,
+        starOpacity: 0.3,
+        moonOpacity: 0,
+        horizonGlowOpacity: 0.92,
+        horizonGlowGradient: 'from-amber-400/55 via-rose-500/35 via-purple-600/18 to-transparent',
+        skyGradient: gradient,
+      },
+      activeSkyGradient: gradient,
+    };
+  }
+
+  // 'night'
+  const nightGradient = 'from-[#040917] via-[#0a1630] to-[#13254a]';
+  return {
+    visualState: {
+      ...baseVisual,
+      id: 'clear-night',
+      label: 'Starry Night',
+      gradient: nightGradient,
+      cloudDensity: 'light',
+      precipitation: 'none',
+      celestial: 'moon',
+      hasFog: false,
+      hasLightning: false,
+      hasStars: true,
+      hasSunRays: false,
+      dayPeriod: 'night',
+      windSpeed: Math.max(baseVisual.windSpeed, 10),
+      cloudTint: 'night',
+    },
+    solarPhysics: {
+      ...baseSolar,
+      dayPeriod: 'night',
+      isDay: false,
+      isSunrise: false,
+      isSunset: false,
+      isTwilight: false,
+      isNight: true,
+      sunOpacity: 0,
+      starOpacity: 1,
+      moonX: 76,
+      moonY: 18,
+      moonOpacity: 1,
+      horizonGlowOpacity: 0.14,
+      horizonGlowGradient: 'from-sky-400/15 to-transparent',
+      skyGradient: nightGradient,
+    },
+    activeSkyGradient: nightGradient,
   };
 }

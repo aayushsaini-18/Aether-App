@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Navigation, X, MapPin, Loader2, History } from 'lucide-react';
+import { Navigation, X, MapPin, Loader2, History, Search } from 'lucide-react';
 import { useWeatherContext } from '../../context/WeatherContext';
 import { useDebounce } from '../../hooks/useDebounce';
 import { searchCities } from '../../services/geocodingService';
 import { LocationItem } from '../../types/weather';
 
-export const SearchBar: React.FC = () => {
+interface SearchBarProps {
+  variant?: 'atmosphere' | 'light';
+}
+
+export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'atmosphere' }) => {
   const {
     selectLocation,
     recentSearches,
@@ -25,8 +29,8 @@ export const SearchBar: React.FC = () => {
   const [searchError, setSearchError] = useState<string | null>(null);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const isAtmos = variant === 'atmosphere';
 
-  // Close dropdown on outside click
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -37,7 +41,6 @@ export const SearchBar: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch geocoding search results when debounced query changes
   useEffect(() => {
     if (!debouncedQuery || debouncedQuery.trim().length < 2) {
       setResults([]);
@@ -79,14 +82,15 @@ export const SearchBar: React.FC = () => {
   };
 
   return (
-    <div id="search-bar-wrapper" ref={dropdownRef} className="relative w-full my-2.5 sm:my-4 z-30">
-      <div className="backdrop-blur-md px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2.5 sm:gap-3 border rounded-2xl transition-all focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 bg-white/[0.04] border-white/10 text-white shadow-xl min-h-[46px]">
-        {isSearching ? (
-          <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400 animate-spin shrink-0" />
-        ) : (
-          <Search className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-white/40" />
-        )}
-
+    <div id="search-bar-wrapper" ref={dropdownRef} className="relative w-full z-30">
+      <div
+        className={
+          isAtmos
+            ? 'flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#071222]/52 backdrop-blur-xl border border-white/16 focus-within:border-[#F2B866]/70 transition-colors'
+            : 'flex items-center gap-2 border-b-[1.5px] border-[#1A1A1A] pb-1.5 transition-colors focus-within:border-[#B28B67]'
+        }
+      >
+        {isAtmos && <Search className="w-4 h-4 text-white/55 shrink-0" />}
         <input
           type="text"
           value={query}
@@ -95,18 +99,33 @@ export const SearchBar: React.FC = () => {
             setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
-          placeholder="Search city, region or country..."
-          className="w-full bg-transparent text-xs sm:text-sm focus:outline-none text-white placeholder-white/40 font-semibold truncate"
+          placeholder="Search city or region..."
+          className={
+            isAtmos
+              ? 'w-full bg-transparent text-sm text-white placeholder:text-white/55 focus:outline-none py-0.5 truncate'
+              : 'w-full bg-transparent font-display text-xl text-[#1A1A1A] placeholder:text-[#1A1A1A]/40 focus:outline-none py-1 truncate'
+          }
         />
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
+          {isSearching && (
+            <Loader2
+              className={`w-4 h-4 animate-spin ${isAtmos ? 'text-[#F2B866]' : 'text-[#B28B67]'}`}
+            />
+          )}
+
           {query && (
             <button
+              type="button"
               onClick={() => {
                 setQuery('');
                 setResults([]);
               }}
-              className="p-1 rounded-full transition-colors hover:bg-white/10 text-white/50 cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
+              className={`p-1.5 transition-colors cursor-pointer ${
+                isAtmos
+                  ? 'text-white/55 hover:text-white'
+                  : 'text-[#1A1A1A]/50 hover:text-[#1A1A1A]'
+              }`}
               title="Clear input"
             >
               <X className="w-4 h-4" />
@@ -114,29 +133,42 @@ export const SearchBar: React.FC = () => {
           )}
 
           <button
+            type="button"
             onClick={() => {
               clearLocationError();
               requestCurrentLocation();
             }}
             disabled={isLocating}
             title="Use current GPS location"
-            className="p-2 min-w-[36px] min-h-[36px] bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 rounded-xl transition-all disabled:opacity-50 flex items-center justify-center border border-sky-500/30 cursor-pointer shrink-0 active:scale-95"
+            className={`px-2 py-1 rounded-lg font-mono text-[10px] uppercase tracking-[0.1em] disabled:opacity-40 flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+              isAtmos
+                ? 'bg-white/10 hover:bg-white/18 text-white/85 hover:text-[#F2B866]'
+                : 'text-[#1A1A1A]/65 hover:text-[#B28B67]'
+            }`}
           >
             {isLocating ? (
-              <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
+              <Loader2 className={`w-3.5 h-3.5 animate-spin ${isAtmos ? 'text-[#F2B866]' : 'text-[#B28B67]'}`} />
             ) : (
-              <Navigation className="w-4 h-4" />
+              <Navigation className="w-3.5 h-3.5" />
             )}
+            <span className="hidden sm:inline">GPS</span>
           </button>
         </div>
       </div>
 
       {locationError && (
-        <div className="mt-2 text-xs flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl border bg-amber-950/40 border-amber-800/40 text-amber-200 shadow-sm">
-          <span className="font-semibold">{locationError}</span>
+        <div
+          className={`mt-2 text-xs flex items-center justify-between gap-2 px-3 py-2 rounded-lg border ${
+            isAtmos
+              ? 'border-[#F2B866]/45 bg-[#071222]/85 text-white backdrop-blur-xl'
+              : 'border-[#B28B67]/40 bg-[#F0EEE9] text-[#1A1A1A]'
+          }`}
+        >
+          <span>{locationError}</span>
           <button
+            type="button"
             onClick={clearLocationError}
-            className="p-1 hover:opacity-75 font-bold"
+            className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
             title="Dismiss"
           >
             <X className="w-3.5 h-3.5" />
@@ -144,31 +176,61 @@ export const SearchBar: React.FC = () => {
         </div>
       )}
 
-      {/* Dropdown for Search Results / History */}
-      {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-2 backdrop-blur-xl p-3 border rounded-2xl shadow-2xl max-h-80 overflow-y-auto z-50 divide-y bg-[#090b13]/95 border-white/10 divide-white/5 text-white">
+      {isOpen && (results.length > 0 || recentSearches.length > 0 || searchError || (query.trim().length >= 2 && !isSearching)) && (
+        <div
+          className={
+            isAtmos
+              ? 'absolute top-full left-0 right-0 mt-1.5 bg-[#081529]/92 backdrop-blur-2xl border border-white/16 rounded-xl shadow-2xl max-h-80 overflow-y-auto z-50 divide-y divide-white/10'
+              : 'absolute top-full left-0 right-0 mt-1 bg-[#FBFBF9] border border-[#1A1A1A]/15 shadow-xl max-h-80 overflow-y-auto z-50 divide-y divide-[#1A1A1A]/10'
+          }
+        >
           {results.length > 0 && (
-            <div className="pb-2">
-              <div className="text-[10px] font-bold uppercase tracking-widest px-3 py-1 text-white/40">
+            <div className="py-1">
+              <div
+                className={`font-mono text-[10px] uppercase tracking-[0.12em] px-3.5 py-2 ${
+                  isAtmos ? 'text-white/50' : 'text-[#1A1A1A]/45'
+                }`}
+              >
                 Search Results
               </div>
               {results.map((loc) => (
                 <button
                   key={loc.id}
+                  type="button"
                   onClick={() => handleSelectCity(loc)}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors text-left group cursor-pointer hover:bg-white/10"
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 transition-colors text-left cursor-pointer ${
+                    isAtmos ? 'hover:bg-white/10' : 'hover:bg-[#F0EEE9]'
+                  }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <MapPin className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
-                    <div>
-                      <div className="text-sm font-bold text-white">{loc.name}</div>
-                      <div className="text-xs text-white/50 font-medium">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <MapPin
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isAtmos ? 'text-[#F2B866]' : 'text-[#B28B67]'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div
+                        className={`text-sm font-medium truncate ${
+                          isAtmos ? 'text-white' : 'text-[#1A1A1A]'
+                        }`}
+                      >
+                        {loc.name}
+                      </div>
+                      <div
+                        className={`text-xs truncate ${
+                          isAtmos ? 'text-white/60' : 'text-[#1A1A1A]/55'
+                        }`}
+                      >
                         {[loc.admin1, loc.country].filter(Boolean).join(', ')}
                       </div>
                     </div>
                   </div>
                   {loc.country_code && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded text-white/40 bg-white/5 font-semibold">
+                    <span
+                      className={`font-mono text-[10px] shrink-0 ml-2 ${
+                        isAtmos ? 'text-white/50' : 'text-[#1A1A1A]/50'
+                      }`}
+                    >
                       {loc.country_code}
                     </span>
                   )}
@@ -178,24 +240,46 @@ export const SearchBar: React.FC = () => {
           )}
 
           {query.trim().length >= 2 && !isSearching && results.length === 0 && !searchError && (
-            <div className="p-4 text-center text-xs text-white/50 font-medium">
+            <div
+              className={`p-4 text-center text-xs ${
+                isAtmos ? 'text-white/65' : 'text-[#1A1A1A]/55'
+              }`}
+            >
               No results found for &quot;{query}&quot;
             </div>
           )}
 
           {searchError && (
-            <div className="p-4 text-center text-xs text-rose-400 font-semibold">{searchError}</div>
+            <div
+              className={`p-4 text-center text-xs font-medium ${
+                isAtmos ? 'text-rose-300' : 'text-rose-700'
+              }`}
+            >
+              {searchError}
+            </div>
           )}
 
           {recentSearches.length > 0 && results.length === 0 && (
-            <div className="pt-2">
-              <div className="flex items-center justify-between px-3 py-1 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-1 text-white/40">
-                  <History className="w-3 h-3 text-sky-400" /> Recent Searches
+            <div className="py-1">
+              <div className="flex items-center justify-between px-3.5 py-2">
+                <span
+                  className={`font-mono text-[10px] uppercase tracking-[0.12em] flex items-center gap-1.5 ${
+                    isAtmos ? 'text-white/55' : 'text-[#1A1A1A]/50'
+                  }`}
+                >
+                  <History
+                    className={`w-3 h-3 ${isAtmos ? 'text-[#F2B866]' : 'text-[#B28B67]'}`}
+                  />{' '}
+                  Recent Searches
                 </span>
                 <button
+                  type="button"
                   onClick={clearRecentSearches}
-                  className="text-[10px] font-bold transition-colors text-white/40 hover:text-white cursor-pointer"
+                  className={`font-mono text-[10px] uppercase tracking-[0.1em] cursor-pointer ${
+                    isAtmos
+                      ? 'text-white/55 hover:text-white'
+                      : 'text-[#1A1A1A]/50 hover:text-[#1A1A1A]'
+                  }`}
                 >
                   Clear
                 </button>
@@ -203,12 +287,25 @@ export const SearchBar: React.FC = () => {
               {recentSearches.map((rec) => (
                 <button
                   key={rec.id}
+                  type="button"
                   onClick={() => handleSelectCity(rec)}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl transition-colors text-left cursor-pointer hover:bg-white/10"
+                  className={`w-full flex items-center justify-between px-3.5 py-2 transition-colors text-left cursor-pointer ${
+                    isAtmos ? 'hover:bg-white/10' : 'hover:bg-[#F0EEE9]'
+                  }`}
                 >
-                  <div className="flex items-center gap-2.5 text-xs font-semibold text-white/80">
-                    <MapPin className="w-3.5 h-3.5 text-white/40" />
-                    <span>{rec.name}, {[rec.admin1, rec.country].filter(Boolean).join(', ')}</span>
+                  <div
+                    className={`flex items-center gap-2 text-xs truncate ${
+                      isAtmos ? 'text-white/85' : 'text-[#1A1A1A]/80'
+                    }`}
+                  >
+                    <MapPin
+                      className={`w-3 h-3 shrink-0 ${
+                        isAtmos ? 'text-white/45' : 'text-[#1A1A1A]/40'
+                      }`}
+                    />
+                    <span className="truncate">
+                      {rec.name}, {[rec.admin1, rec.country].filter(Boolean).join(', ')}
+                    </span>
                   </div>
                 </button>
               ))}

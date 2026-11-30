@@ -258,46 +258,48 @@ export const AlarmProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       {ringingAlarm && (
         <div
           id="global-ringing-alarm-overlay"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xl animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/60 backdrop-blur-sm animate-fade-in"
         >
-          <div className="glass p-6 sm:p-8 rounded-3xl border border-sky-400/50 shadow-[0_0_80px_rgba(56,189,248,0.3)] max-w-sm w-full text-center space-y-5 relative">
+          <div className="bg-[#FBFBF9] border border-[#1A1A1A]/20 p-7 rounded-[2px] shadow-2xl max-w-sm w-full text-center space-y-5 relative text-[#1A1A1A]">
             <button
+              type="button"
               onClick={dismissRingingAlarm}
-              className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-all cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="absolute top-4 right-4 p-2 text-[#1A1A1A]/50 hover:text-[#1A1A1A] transition-colors cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
               title="Dismiss"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
 
-            <div className="w-20 h-20 rounded-full bg-sky-500/20 border-2 border-sky-400 flex items-center justify-center mx-auto animate-bounce shadow-lg shadow-sky-500/30">
-              <Bell className="w-10 h-10 text-sky-400" />
+            <div className="w-14 h-14 border border-[#B28B67] bg-[#F0EEE9] flex items-center justify-center mx-auto animate-bounce">
+              <Bell className="w-6 h-6 text-[#B28B67]" />
             </div>
 
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-sky-400/80 mb-1">
-                ALARM RINGING
-              </div>
-              <h3 className="text-4xl font-extrabold text-white tracking-tight font-mono">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#B28B67] block mb-1">
+                Alarm Ringing
+              </span>
+              <h3 className="font-mono text-4xl font-bold text-[#1A1A1A] tracking-tight tabular-nums">
                 {formatAlarmTimeDisplay(ringingAlarm.time).timeString}{' '}
-                <span className="text-xl text-sky-400">
+                <span className="text-lg text-[#B28B67]">
                   {formatAlarmTimeDisplay(ringingAlarm.time).period || ''}
                 </span>
               </h3>
-              <p className="text-base font-semibold text-sky-200 mt-2">
+              <p className="font-display text-2xl font-semibold text-[#1A1A1A] mt-1">
                 {ringingAlarm.label || 'Alarm'}
               </p>
             </div>
 
-            <div className="space-y-2.5 pt-2">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-white/40">
+            <div className="space-y-3 pt-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#1A1A1A]/50">
                 Snooze Options
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {[5, 10, 15].map((mins) => (
                   <button
                     key={mins}
+                    type="button"
                     onClick={() => snoozeRingingAlarm(mins)}
-                    className="py-2.5 px-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/10 transition-all cursor-pointer min-h-[44px]"
+                    className="py-2.5 px-2 rounded-[2px] font-mono text-xs font-bold bg-[#F0EEE9] hover:bg-[#1A1A1A] hover:text-[#FBFBF9] text-[#1A1A1A] border border-[#1A1A1A]/15 transition-colors cursor-pointer min-h-[40px]"
                   >
                     +{mins}m
                   </button>
@@ -305,8 +307,9 @@ export const AlarmProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               </div>
 
               <button
+                type="button"
                 onClick={dismissRingingAlarm}
-                className="w-full py-3 px-6 rounded-2xl text-sm font-extrabold bg-sky-500 hover:bg-sky-400 text-[#05060B] shadow-lg shadow-sky-500/30 transition-all cursor-pointer min-h-[48px] mt-3"
+                className="w-full py-3 px-6 rounded-[2px] font-mono text-[11px] font-bold uppercase tracking-[0.15em] bg-[#1A1A1A] hover:bg-[#B28B67] text-[#FBFBF9] transition-colors cursor-pointer min-h-[44px] mt-2"
               >
                 Dismiss Alarm
               </button>

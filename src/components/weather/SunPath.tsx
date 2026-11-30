@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Sunrise, Sunset, Sun, Moon, Clock, ArrowUpRight, ArrowDownRight, Compass } from 'lucide-react';
 import { formatTime } from '../../utils/formatTime';
 import { calculateMoonData, MoonDataResult } from '../../utils/astronomyEngine';
 
@@ -26,28 +25,22 @@ export const SunPath: React.FC<SunPathProps> = ({
   currentTimeIso,
   timezone,
   latitude = 40.7128,
-  longitude = -74.0060,
+  longitude = -74.006,
 }) => {
   const [activeTab, setActiveTab] = useState<'sun' | 'moon'>('sun');
   const [nowMs, setNowMs] = useState<number>(Date.now());
 
-  // Update clock every 30s for live celestial arc tracking
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
 
-  // Format Sunrise & Sunset
   const sunriseLabel = sunriseIso ? formatTime(sunriseIso, timezone) : '06:00 AM';
   const sunsetLabel = sunsetIso ? formatTime(sunsetIso, timezone) : '07:30 PM';
+  const moonriseLabel = moonriseIso ? formatTime(moonriseIso, timezone) : 'No Moonrise';
+  const moonsetLabel = moonsetIso ? formatTime(moonsetIso, timezone) : 'No Moonset';
 
-  // Format Moonrise & Moonset
-  const moonriseLabel = moonriseIso ? formatTime(moonriseIso, timezone) : 'No Moonrise Today';
-  const moonsetLabel = moonsetIso ? formatTime(moonsetIso, timezone) : 'No Moonset Today';
-
-  // 1. Solar Physics & Arc Calculation
   let sunProgress = 50;
-  let isNight = false;
   let sunStatusMessage = 'Daylight Active';
   let sunRemainingText = '';
 
@@ -59,7 +52,6 @@ export const SunPath: React.FC<SunPathProps> = ({
     const totalDaylightMs = sunsetMs - sunriseMs;
 
     if (currentMs < sunriseMs) {
-      isNight = true;
       sunProgress = 0;
       sunStatusMessage = 'Before Sunrise';
       const diffMs = sunriseMs - currentMs;
@@ -67,7 +59,6 @@ export const SunPath: React.FC<SunPathProps> = ({
       const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
       sunRemainingText = `Sunrise in ${hrs}h ${mins}m`;
     } else if (currentMs > sunsetMs) {
-      isNight = true;
       sunProgress = 100;
       sunStatusMessage = 'Night Time';
       sunRemainingText = 'Sun has set for today';
@@ -83,13 +74,12 @@ export const SunPath: React.FC<SunPathProps> = ({
 
   const sunAngle = (sunProgress / 100) * Math.PI;
   const rx = 120;
-  const ry = 60;
+  const ry = 55;
   const cx = 140;
-  const cy = 70;
+  const cy = 68;
   const sunX = cx - rx * Math.cos(sunAngle);
   const sunY = cy - ry * Math.sin(sunAngle);
 
-  // 2. Astronomical Lunar Physics & Arc Calculation
   const moonData: MoonDataResult = calculateMoonData(
     currentTimeIso || new Date(nowMs),
     latitude,
@@ -114,153 +104,96 @@ export const SunPath: React.FC<SunPathProps> = ({
   const activeIllum = moonIllumination !== undefined ? moonIllumination : moonData.illuminationPercent;
 
   return (
-    <div id="sun-moon-path-card" className="glass p-5 relative overflow-hidden flex flex-col justify-between shadow-md">
-      {/* Header with Mode Toggle Pills */}
-      <div>
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-1 bg-slate-200/80 dark:bg-white/10 p-1 rounded-xl">
-            <button
-              onClick={() => setActiveTab('sun')}
-              className={`px-3 py-1 text-[11px] font-bold rounded-lg transition-all flex items-center gap-1.5 ${
-                activeTab === 'sun'
-                  ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-sm'
-                  : 'text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Sun className="w-3.5 h-3.5" /> Sun
-            </button>
-            <button
-              onClick={() => setActiveTab('moon')}
-              className={`px-3 py-1 text-[11px] font-bold rounded-lg transition-all flex items-center gap-1.5 ${
-                activeTab === 'moon'
-                  ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-300 shadow-sm'
-                  : 'text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Moon className="w-3.5 h-3.5" /> Moon
-            </button>
-          </div>
-
-          <span className="text-xs font-bold text-sky-600 dark:text-sky-400">
-            {activeTab === 'sun' ? sunStatusMessage : moonData.statusMessage}
-          </span>
-        </div>
-
-        {/* Countdown Subtext */}
-        <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-white/70 mb-2">
-          <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
-          <span>
-            {activeTab === 'sun'
-              ? sunRemainingText
-              : `${activePhaseName} (${activeIllum}% Illum) • ${moonData.remainingText}`}
-          </span>
+    <section id="sun-moon-path-card" className="weather-glass p-5 sm:p-6 space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="weather-mono-label">Celestial Cycles</span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('sun')}
+            className={`font-mono text-[10px] uppercase tracking-[0.12em] pb-0.5 transition-colors cursor-pointer ${
+              activeTab === 'sun'
+                ? 'text-white font-bold border-b border-[#F2B866]'
+                : 'text-white/50 hover:text-white'
+            }`}
+          >
+            Solar
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('moon')}
+            className={`font-mono text-[10px] uppercase tracking-[0.12em] pb-0.5 transition-colors cursor-pointer ${
+              activeTab === 'moon'
+                ? 'text-white font-bold border-b border-[#C7D2FE]'
+                : 'text-white/50 hover:text-white'
+            }`}
+          >
+            Lunar
+          </button>
         </div>
       </div>
 
-      {/* Celestial Arc SVG Visualizer */}
-      <div className="relative w-full max-w-[280px] mx-auto h-24 flex items-center justify-center my-3">
-        <svg viewBox="0 0 280 90" className="w-full h-full overflow-visible">
-          {/* Base Dotted Arc */}
+      {/* Minimalist Horizon Arc */}
+      <div className="w-full py-2">
+        <svg viewBox="0 0 280 80" className="w-full max-w-[280px] mx-auto h-20 overflow-visible">
           <path
-            d="M 20 70 A 120 60 0 0 1 260 70"
+            d="M 20 68 A 120 55 0 0 1 260 68"
             fill="none"
-            stroke="currentColor"
-            className="text-slate-300 dark:text-white/10"
-            strokeWidth="2"
-            strokeDasharray="4 4"
+            stroke="rgba(255, 255, 255, 0.16)"
+            strokeWidth="1.5"
+            strokeDasharray="3 4"
           />
-
-          {/* Active Arc Progress */}
           <path
-            d="M 20 70 A 120 60 0 0 1 260 70"
+            d="M 20 68 A 120 55 0 0 1 260 68"
             fill="none"
-            stroke={activeTab === 'sun' ? 'url(#sunArcGradient)' : 'url(#moonArcGradient)'}
-            strokeWidth="3.5"
-            strokeDasharray={`${((activeTab === 'sun' ? sunProgress : moonProgress) / 100) * 380} 380`}
+            stroke={activeTab === 'sun' ? '#F2B866' : '#C7D2FE'}
+            strokeWidth="2.2"
+            strokeDasharray={`${((activeTab === 'sun' ? sunProgress : moonProgress) / 100) * 375} 375`}
             strokeLinecap="round"
           />
-
-          <defs>
-            <linearGradient id="sunArcGradient" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#f59e0b" />
-              <stop offset="50%" stopColor="#fbbf24" />
-              <stop offset="100%" stopColor="#0284c7" />
-            </linearGradient>
-            <linearGradient id="moonArcGradient" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#38bdf8" />
-              <stop offset="50%" stopColor="#818cf8" />
-              <stop offset="100%" stopColor="#c084fc" />
-            </linearGradient>
-          </defs>
-
-          {/* Horizon Line */}
-          <line x1="10" y1="70" x2="270" y2="70" stroke="currentColor" className="text-slate-300 dark:text-white/10" strokeWidth="1" />
-
-          {/* Celestial Body Indicator Icon */}
+          <line x1="10" y1="68" x2="270" y2="68" stroke="rgba(255, 255, 255, 0.2)" strokeWidth="1" />
           <g transform={`translate(${activeTab === 'sun' ? sunX : moonArcX}, ${activeTab === 'sun' ? sunY : moonArcY})`}>
             <circle
-              r="14"
-              fill={activeTab === 'sun' ? 'rgba(251, 191, 36, 0.25)' : 'rgba(56, 189, 248, 0.25)'}
-              className="animate-ping opacity-75"
+              r="10"
+              fill={activeTab === 'sun' ? 'rgba(242, 184, 102, 0.22)' : 'rgba(199, 210, 254, 0.22)'}
             />
-            <circle r="10" fill={activeTab === 'sun' ? '#f59e0b' : '#38bdf8'} />
-            {activeTab === 'sun' ? (
-              <Sun className="w-3.5 h-3.5 text-amber-950 -ml-1.75 -mt-1.75 absolute" />
-            ) : (
-              <Moon className="w-3.5 h-3.5 text-slate-950 -ml-1.75 -mt-1.75 absolute" />
-            )}
+            <circle r="5" fill={activeTab === 'sun' ? '#F2B866' : '#E0E7FF'} />
           </g>
         </svg>
+        <p className="text-center font-mono text-[10px] uppercase tracking-[0.1em] text-white/70 mt-1">
+          {activeTab === 'sun'
+            ? `${sunStatusMessage} · ${sunRemainingText}`
+            : `${activePhaseName} (${activeIllum}%) · ${moonData.remainingText}`}
+        </p>
       </div>
 
-      {/* Synchronized Solar & Lunar Times Table */}
-      <div className="pt-3 border-t border-slate-200/80 dark:border-white/10 space-y-2.5">
-        {/* Row 1: Sunrise & Sunset */}
-        <div className="flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
-              <Sunrise className="w-3.5 h-3.5" />
-            </div>
-            <div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-white/50">Sunrise</div>
-              <div className="font-bold text-slate-900 dark:text-white">{sunriseLabel}</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-right">
-            <div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-white/50">Sunset</div>
-              <div className="font-bold text-slate-900 dark:text-white">{sunsetLabel}</div>
-            </div>
-            <div className="w-7 h-7 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
-              <Sunset className="w-3.5 h-3.5" />
-            </div>
+      {/* 2x2 Hairline Metric Grid */}
+      <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+        <div className="pt-3 border-t border-white/12">
+          <span className="weather-mono-label">Sunrise</span>
+          <div className="font-display text-xl font-semibold text-white tabular-nums mt-0.5">
+            {sunriseLabel}
           </div>
         </div>
-
-        {/* Row 2: Moonrise & Moonset */}
-        <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/50 dark:border-white/5">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-sky-500/15 flex items-center justify-center text-sky-700 dark:text-sky-300 shrink-0">
-              <ArrowUpRight className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-            </div>
-            <div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-white/50">Moonrise</div>
-              <div className="font-bold text-slate-900 dark:text-white">{moonriseLabel}</div>
-            </div>
+        <div className="pt-3 border-t border-white/12">
+          <span className="weather-mono-label">Sunset</span>
+          <div className="font-display text-xl font-semibold text-white tabular-nums mt-0.5">
+            {sunsetLabel}
           </div>
-
-          <div className="flex items-center gap-2 text-right">
-            <div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-white/50">Moonset</div>
-              <div className="font-bold text-slate-900 dark:text-white">{moonsetLabel}</div>
-            </div>
-            <div className="w-7 h-7 rounded-full bg-indigo-500/15 flex items-center justify-center text-indigo-700 dark:text-indigo-300 shrink-0">
-              <ArrowDownRight className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            </div>
+        </div>
+        <div className="pt-3 border-t border-white/12">
+          <span className="weather-mono-label">Moonrise</span>
+          <div className="font-display text-xl font-semibold text-[#E0E7FF] tabular-nums mt-0.5">
+            {moonriseLabel}
+          </div>
+        </div>
+        <div className="pt-3 border-t border-white/12">
+          <span className="weather-mono-label">Moonset</span>
+          <div className="font-display text-xl font-semibold text-[#E0E7FF] tabular-nums mt-0.5">
+            {moonsetLabel}
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

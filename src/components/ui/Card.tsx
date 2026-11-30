@@ -10,7 +10,7 @@ export const Card: React.FC<CardProps> = ({ children, className = '', id }) => {
   return (
     <div
       id={id}
-      className={`glass p-6 text-slate-900 dark:text-white transition-all duration-300 ${className}`}
+      className={`bg-[#FBFBF9] border border-[#1A1A1A]/10 rounded-[2px] p-6 text-[#1A1A1A] transition-colors duration-200 ${className}`}
     >
       {children}
     </div>

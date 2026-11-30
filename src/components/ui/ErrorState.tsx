@@ -1,6 +1,5 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import { Card } from './Card';
 
 interface ErrorStateProps {
   message?: string;
@@ -12,21 +11,24 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
   onRetry,
 }) => {
   return (
-    <Card className="my-8 p-8 text-center max-w-xl mx-auto border-rose-300/80 bg-rose-500/10 dark:border-rose-500/30 dark:bg-rose-950/20 shadow-md">
-      <div className="w-12 h-12 bg-rose-500/15 rounded-full flex items-center justify-center mx-auto mb-4 text-rose-700 dark:text-rose-400">
-        <AlertTriangle className="w-6 h-6" />
+    <div className="my-12 p-8 text-center max-w-xl mx-auto weather-glass">
+      <div className="w-11 h-11 rounded-xl border border-white/18 bg-white/8 flex items-center justify-center mx-auto mb-4 text-[#F2B866]">
+        <AlertTriangle className="w-5 h-5" />
       </div>
-      <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Weather Data Unavailable</h3>
-      <p className="text-sm text-slate-800 dark:text-white/70 mb-6 leading-relaxed font-semibold">{message}</p>
+      <h3 className="font-display text-2xl font-semibold text-white mb-2">
+        Weather Data Unavailable
+      </h3>
+      <p className="text-sm text-white/75 mb-6 leading-relaxed">{message}</p>
       {onRetry && (
         <button
+          type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-600 text-white text-xs font-semibold transition-all shadow-lg shadow-rose-500/20 cursor-pointer"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#F2B866] hover:bg-[#F7CA86] text-[#071120] text-[11px] font-bold uppercase tracking-[0.14em] transition-colors cursor-pointer"
         >
-          <RefreshCw className="w-4 h-4" />
+          <RefreshCw className="w-3.5 h-3.5" />
           <span>Try Again</span>
         </button>
       )}
-    </Card>
+    </div>
   );
 };

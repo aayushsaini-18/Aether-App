@@ -2,59 +2,370 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
-    --font-heading: 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Inter', system-ui, sans-serif;
+    --font-display: 'Cormorant Garamond', Georgia, serif;
+    --font-mono: 'Space Mono', monospace;
 
-    /* Aether Weather Dark Design System Variables */
-    --background: #050810;
-    --surface: rgba(12, 20, 36, 0.52);
-    --surface-secondary: rgba(255, 255, 255, 0.04);
-    --surface-elevated: rgba(18, 28, 48, 0.7);
-    --glass-background: rgba(10, 16, 30, 0.52);
-    --glass-border: rgba(255, 255, 255, 0.12);
-    --primary-text: #f8fafc;
-    --secondary-text: #cbd5e1;
-    --muted-text: #94a3b8;
-    --accent: #38bdf8;
-    --accent-soft: rgba(56, 189, 248, 0.15);
-    --divider: rgba(255, 255, 255, 0.1);
-    --shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
-    --chart-background: rgba(12, 20, 36, 0.5);
-    --chart-grid: rgba(255, 255, 255, 0.05);
-    --input-background: rgba(255, 255, 255, 0.04);
-    --input-border: rgba(255, 255, 255, 0.1);
-    --alert-background: rgba(14, 165, 233, 0.12);
+    /* Editorial & Atmospheric Weather Tokens */
+    --bg: #071120;
+    --ink: #F8FAFC;
+    --accent: #F2B866;
+    --accent-sky: #38BDF8;
+    --ink-faint: rgba(255, 255, 255, 0.14);
+    --ink-medium: rgba(226, 232, 240, 0.72);
+    --surface-stone: rgba(10, 20, 36, 0.56);
+    --surface-tint: rgba(255, 255, 255, 0.06);
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: var(--background);
-    color: var(--primary-text);
+    background-color: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-heading);
+  ::selection {
+    background: #F2B866;
+    color: #071120;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
   }
 }
 
-/* Glass card styling for Dark Mode and Light Mode */
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: rgba(26, 26, 26, 0.56);
+}
+
+.weather-mono-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: rgba(226, 232, 240, 0.68);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Calibrated Atmospheric Weather Glass Surfaces (WCAG AA+ over bright day & dark night skies) */
+.weather-glass {
+  background: linear-gradient(
+    155deg,
+    rgba(9, 19, 36, 0.56) 0%,
+    rgba(7, 15, 29, 0.46) 100%
+  );
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  color: #F8FAFC;
+  box-shadow:
+    0 12px 36px -16px rgba(2, 8, 23, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition:
+    border-color 0.28s ease,
+    box-shadow 0.28s ease,
+    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.weather-glass:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 16px 42px -16px rgba(2, 8, 23, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.weather-glass-subtle {
+  background: rgba(8, 17, 32, 0.38);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  color: #F8FAFC;
+  transition: border-color 0.22s ease, background-color 0.22s ease;
+}
+
+.weather-hero-text-shadow {
+  text-shadow: 0 2px 24px rgba(4, 10, 22, 0.42);
+}
+
+/* Frosted Glass Utility Aliases */
 .glass {
-  background: var(--glass-background);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  border-radius: 1.5rem;
-  color: var(--primary-text);
-  box-shadow: var(--shadow);
-  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, color 0.3s ease;
+  background: linear-gradient(
+    155deg,
+    rgba(9, 19, 36, 0.56) 0%,
+    rgba(7, 15, 29, 0.46) 100%
+  );
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  color: #F8FAFC;
 }
 
 .glass-subcard {
-  background: var(--surface-secondary);
-  border: 1px solid var(--glass-border);
-  border-radius: 1rem;
-  color: var(--primary-text);
-  transition: all 0.25s ease;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  color: #F8FAFC;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+/* Atmospheric Map Tile Filter */
+.editorial-map .leaflet-tile-pane {
+  filter: sepia(0.22) saturate(0.72) contrast(0.96) brightness(1.02);
+}
+
+.atmosphere-map .leaflet-tile-pane {
+  filter: saturate(0.85) contrast(1.04) brightness(0.88);
+}
+
+.editorial-map .leaflet-control-zoom a,
+.atmosphere-map .leaflet-control-zoom a {
+  background-color: rgba(10, 20, 36, 0.85) !important;
+  color: #F8FAFC !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  border-radius: 6px !important;
+  font-family: 'Space Mono', monospace !important;
+}
+
+/* Atmospheric Animations */
+@keyframes sunPulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.94;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes rayRotate {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes starTwinkle {
+  0%, 100% {
+    opacity: var(--star-base-opacity, 0.35);
+    transform: scale(1);
+  }
+  50% {
+    opacity: var(--star-peak-opacity, 0.95);
+    transform: scale(1.22);
+  }
+}
+
+@keyframes shootingStar {
+  0%, 84% {
+    transform: translate3d(180px, -90px, 0) rotate(-28deg);
+    opacity: 0;
+  }
+  87% {
+    opacity: 0.9;
+  }
+  94% {
+    transform: translate3d(-260px, 145px, 0) rotate(-28deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(-260px, 145px, 0) rotate(-28deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cloudDrift {
+  0% {
+    transform: translate3d(-8%, 0, 0);
+  }
+  50% {
+    transform: translate3d(8%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-8%, 0, 0);
+  }
+}
+
+@keyframes fogDrift {
+  0%, 100% {
+    transform: translate3d(-4%, 0, 0);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(4%, -8px, 0);
+    opacity: 0.72;
+  }
+}
+
+@keyframes cssRainFall {
+  0% {
+    transform: translate3d(0, -14vh, 0) rotate(var(--rain-angle, 8deg));
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--rain-opacity, 0.55);
+  }
+  90% {
+    opacity: var(--rain-opacity, 0.55);
+  }
+  100% {
+    transform: translate3d(var(--rain-drift-x, 12vw), 114vh, 0) rotate(var(--rain-angle, 8deg));
+    opacity: 0;
+  }
+}
+
+@keyframes cssSnowFall {
+  0% {
+    transform: translate3d(0, -10vh, 0) scale(0.92);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--snow-opacity, 0.8);
+  }
+  35% {
+    transform: translate3d(var(--snow-sway-a, 24px), 34vh, 0) scale(1);
+  }
+  70% {
+    transform: translate3d(var(--snow-sway-b, -20px), 72vh, 0) scale(0.96);
+    opacity: var(--snow-opacity, 0.8);
+  }
+  100% {
+    transform: translate3d(var(--snow-sway-end, 14px), 112vh, 0) scale(0.88);
+    opacity: 0;
+  }
+}
+
+@keyframes cssFogBankDrift {
+  0%, 100% {
+    transform: translate3d(-9%, 0, 0) scale(1.04);
+    opacity: var(--fog-base-opacity, 0.35);
+  }
+  50% {
+    transform: translate3d(9%, -10px, 0) scale(1.1);
+    opacity: var(--fog-peak-opacity, 0.58);
+  }
+}
+
+@keyframes cssFogWisp {
+  0% {
+    transform: translate3d(-25vw, 0, 0);
+    opacity: 0;
+  }
+  20%, 80% {
+    opacity: var(--wisp-opacity, 0.28);
+  }
+  100% {
+    transform: translate3d(115vw, -16px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes cssLightningFlash {
+  0%, 92%, 95.5%, 100% {
+    opacity: 0;
+  }
+  93% {
+    opacity: 0.24;
+  }
+  94.2% {
+    opacity: 0.06;
+  }
+  94.8% {
+    opacity: 0.18;
+  }
+}
+
+@keyframes timeDialRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-sun-pulse {
+  animation: sunPulse 7s ease-in-out infinite;
+}
+
+.animate-ray-rotate {
+  animation: rayRotate 72s linear infinite;
+}
+
+.animate-star-twinkle {
+  animation: starTwinkle 4s ease-in-out infinite;
+}
+
+.animate-shooting-star {
+  animation: shootingStar 14s ease-in-out infinite;
+}
+
+.animate-cloud-drift {
+  animation: cloudDrift 38s ease-in-out infinite;
+}
+
+.animate-fog-drift {
+  animation: fogDrift 26s ease-in-out infinite;
+}
+
+.animate-time-dial-rotate {
+  animation: timeDialRotate 160s linear infinite;
+}
+
+.css-rain-drop {
+  position: absolute;
+  top: 0;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+  animation-name: cssRainFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.css-snow-flake {
+  position: absolute;
+  top: 0;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+  animation-name: cssSnowFall;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.css-fog-bank {
+  position: absolute;
+  will-change: transform, opacity;
+  animation-name: cssFogBankDrift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.css-fog-wisp {
+  position: absolute;
+  will-change: transform, opacity;
+  animation-name: cssFogWisp;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.css-lightning-flash {
+  animation: cssLightningFlash 9.5s ease-in-out infinite;
 }
 
 /* Scrollbars */
@@ -68,12 +379,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.3);
-  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.5);
+  background: rgba(255, 255, 255, 0.38);
 }
 
 .scrollbar-none::-webkit-scrollbar {
@@ -84,187 +395,33 @@
   scrollbar-width: none;
 }
 
-/* Weather Animation Keyframes */
-@keyframes rainFall {
-  0% {
-    transform: translateY(-20px) translateX(0);
+@keyframes fadeIn {
+  from {
     opacity: 0;
   }
-  20% {
-    opacity: 0.7;
-  }
-  100% {
-    transform: translateY(105vh) translateX(-15px);
-    opacity: 0;
-  }
-}
-
-@keyframes snowFall {
-  0% {
-    transform: translateY(-15px) translateX(0) rotate(0deg);
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translateY(105vh) translateX(25px) rotate(360deg);
-    opacity: 0.2;
-  }
-}
-
-@keyframes cloudDrift {
-  0% {
-    transform: translateX(-8%) translateY(0);
-  }
-  50% {
-    transform: translateX(8%) translateY(-6px);
-  }
-  100% {
-    transform: translateX(-8%) translateY(0);
-  }
-}
-
-@keyframes lightningFlash {
-  0%, 91%, 95%, 100% {
-    opacity: 0;
-  }
-  92%, 94% {
-    opacity: 0.25;
-  }
-  93% {
-    opacity: 0.5;
-  }
-}
-
-@keyframes starTwinkle {
-  0%, 100% {
-    opacity: var(--star-base-opacity, 0.25);
-    transform: scale(0.92);
-  }
-  50% {
-    opacity: var(--star-peak-opacity, 0.9);
-    transform: scale(1.12);
-  }
-}
-
-@keyframes sunPulse {
-  0%, 100% {
-    transform: scale(1) rotate(0deg);
-    opacity: 0.6;
-  }
-  50% {
-    transform: scale(1.08) rotate(3deg);
-    opacity: 0.85;
-  }
-}
-
-.animate-rain-fall {
-  animation: rainFall 1.2s linear infinite;
-}
-
-.animate-snow-fall {
-  animation: snowFall 6s linear infinite;
-}
-
-.animate-cloud-drift {
-  animation: cloudDrift 22s ease-in-out infinite;
-}
-
-.animate-lightning {
-  animation: lightningFlash 8s infinite;
-}
-
-.animate-star-twinkle {
-  animation: starTwinkle 3.5s ease-in-out infinite;
-}
-
-.animate-sun-pulse {
-  animation: sunPulse 10s ease-in-out infinite;
-}
-
-@keyframes rayRotate {
-  0% {
-    transform: rotate(0deg) scale(1);
-  }
-  50% {
-    transform: rotate(180deg) scale(1.05);
-  }
-  100% {
-    transform: rotate(360deg) scale(1);
-  }
-}
-
-@keyframes shootingStar {
-  0% {
-    transform: translateX(0) translateY(0) scale(0);
-    opacity: 0;
-  }
-  10% {
+  to {
     opacity: 1;
-    transform: translateX(-40px) translateY(20px) scale(1);
-  }
-  30% {
-    transform: translateX(-300px) translateY(150px) scale(0.6);
-    opacity: 0;
-  }
-  100% {
-    transform: translateX(-300px) translateY(150px) scale(0);
-    opacity: 0;
   }
 }
 
-@keyframes fogDrift {
-  0% {
-    transform: translateX(-10%) scaleY(1);
-    opacity: 0.25;
-  }
-  50% {
-    transform: translateX(10%) scaleY(1.1);
-    opacity: 0.55;
-  }
-  100% {
-    transform: translateX(-10%) scaleY(1);
-    opacity: 0.25;
-  }
-}
-
-@keyframes timeDialRotate {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-ray-rotate {
-  animation: rayRotate 60s linear infinite;
-}
-
-.animate-shooting-star {
-  animation: shootingStar 12s cubic-bezier(0.25, 1, 0.5, 1) infinite;
-}
-
-.animate-fog-drift {
-  animation: fogDrift 30s ease-in-out infinite;
-}
-
-.animate-time-dial-rotate {
-  animation: timeDialRotate 120s linear infinite;
+.animate-fadeIn,
+.animate-fade-in {
+  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-rain-fall,
-  .animate-snow-fall,
-  .animate-cloud-drift,
-  .animate-lightning,
-  .animate-star-twinkle,
   .animate-sun-pulse,
   .animate-ray-rotate,
+  .animate-star-twinkle,
   .animate-shooting-star,
+  .animate-cloud-drift,
   .animate-fog-drift,
-  .animate-time-dial-rotate {
+  .animate-time-dial-rotate,
+  .css-rain-drop,
+  .css-snow-flake,
+  .css-fog-bank,
+  .css-fog-wisp,
+  .css-lightning-flash {
     animation: none !important;
   }
 }

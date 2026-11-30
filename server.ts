@@ -1,7 +1,8 @@
+import "dotenv/config";
 import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 
 async function startServer() {
   const app = express();
@@ -11,7 +12,7 @@ async function startServer() {
 
   // Lazy initialization of GoogleGenAI client on server-side
   const getAiClient = () => {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
     if (!apiKey) {
       throw new Error("GEMINI_API_KEY environment variable is not configured.");
     }
@@ -66,23 +67,27 @@ FORMATTING RULES:
         promptText = `[LIVE AETHER WEATHER CONTEXT]\n${context}\n\n[USER QUESTION]\n${message}`;
       }
 
-      const contents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
+      const contents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }> = [];
 
-      // Limit history payload to last 8 turns for performance optimization
+      // Sanitize & limit history payload to last 8 turns, enforcing valid user/model alternation
       if (Array.isArray(history) && history.length > 0) {
         const slicedHistory = history.slice(-8);
-        slicedHistory.forEach((h: any) => {
-          if (
-            (h?.role === "user" || h?.role === "model") &&
-            Array.isArray(h?.parts) &&
-            h.parts[0]?.text
-          ) {
-            contents.push({
-              role: h.role,
-              parts: [{ text: String(h.parts[0].text) }],
-            });
-          }
-        });
+        for (const h of slicedHistory) {
+          const role = h?.role === "user" || h?.role === "model" ? h.role : null;
+          const text = Array.isArray(h?.parts) && h.parts[0]?.text ? String(h.parts[0].text).trim() : "";
+          if (!role || !text) continue;
+          if (contents.length === 0 && role !== "user") continue;
+          const prevRole = contents[contents.length - 1]?.role;
+          if (prevRole === role) continue;
+          contents.push({
+            role,
+            parts: [{ text }],
+          });
+        }
+        // Ensure the history does not end on a user turn before we append the new user prompt
+        if (contents.length > 0 && contents[contents.length - 1].role === "user") {
+          contents.pop();
+        }
       }
 
       contents.push({
@@ -90,19 +95,23 @@ FORMATTING RULES:
         parts: [{ text: promptText }],
       });
 
+      // Initialize the stream BEFORE setting SSE headers so startup/auth errors return a clean JSON HTTP status
+      const responseStream = await ai.models.generateContentStream({
+        model: "gemini-4-hydrogen",
+        contents,
+        config: {
+          systemInstruction,
+          thinkingConfig: {
+            thinkingLevel: ThinkingLevel.LOW,
+          },
+        },
+      });
+
       // Set headers for Server-Sent Events (SSE) streaming
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
-
-      const responseStream = await ai.models.generateContentStream({
-        model: "gemini-3.6-flash",
-        contents,
-        config: {
-          systemInstruction,
-          temperature: 0.7,
-        },
-      });
+      res.flushHeaders?.();
 
       for await (const chunk of responseStream) {
         if (chunk.text) {
@@ -114,13 +123,13 @@ FORMATTING RULES:
       res.end();
     } catch (err: any) {
       console.error("AETHER AI Endpoint Error:", err?.message || err);
+      const errorMessage = err?.message || "Failed to get response from AETHER AI. Please try again.";
       if (!res.headersSent) {
         return res.status(500).json({
-          error: "Failed to get response from AETHER AI. Please try again.",
-          details: err?.message || "Internal server error",
+          error: errorMessage,
         });
       } else {
-        res.write(`data: ${JSON.stringify({ error: "Stream error occurred" })}\n\n`);
+        res.write(`data: ${JSON.stringify({ error: errorMessage })}\n\n`);
         res.end();
       }
     }
