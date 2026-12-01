@@ -97,8 +97,12 @@ FORMATTING RULES:
 
       const isTransientUnavailable = (err: unknown): boolean => {
         const raw = err instanceof Error ? err.message : String(err ?? "");
+        const name = err instanceof Error ? err.name : "";
         const upper = raw.toUpperCase();
         return (
+          name === "AbortError" ||
+          upper.includes("ABORT") ||
+          upper.includes("TIMEOUT") ||
           upper.includes("503") ||
           upper.includes("UNAVAILABLE") ||
           upper.includes("HIGH DEMAND") ||
@@ -106,43 +110,41 @@ FORMATTING RULES:
         );
       };
 
-      // Initialize the stream BEFORE setting SSE headers so startup/auth errors return a clean JSON HTTP status
-      let responseStream;
-      try {
-        responseStream = await ai.models.generateContentStream({
-          model: "gemini-4-hydrogen",
-          contents,
-          config: {
-            systemInstruction,
-            thinkingConfig: {
-              thinkingLevel: ThinkingLevel.LOW,
+      const startStreamWithTimeout = async (
+        model: "gemini-4-hydrogen" | "gemini-3.1-flash-lite",
+        timeoutMs: number
+      ) => {
+        const attemptController = new AbortController();
+        const timer = setTimeout(() => attemptController.abort(), timeoutMs);
+        try {
+          const responseStream = await ai.models.generateContentStream({
+            model,
+            contents,
+            config: {
+              systemInstruction,
+              abortSignal: attemptController.signal,
+              ...(model === "gemini-4-hydrogen"
+                ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                : {}),
             },
-          },
-        });
+          });
+          const iterator = responseStream[Symbol.asyncIterator]();
+          const firstStep = await iterator.next();
+          clearTimeout(timer);
+          return { iterator, firstStep };
+        } catch (err) {
+          clearTimeout(timer);
+          throw err;
+        }
+      };
+
+      // Acquire the first chunk BEFORE setting SSE headers so stalls/503s fall back cleanly
+      let activeStream: Awaited<ReturnType<typeof startStreamWithTimeout>>;
+      try {
+        activeStream = await startStreamWithTimeout("gemini-4-hydrogen", 10000);
       } catch (firstErr) {
         if (!isTransientUnavailable(firstErr)) throw firstErr;
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        try {
-          responseStream = await ai.models.generateContentStream({
-            model: "gemini-4-hydrogen",
-            contents,
-            config: {
-              systemInstruction,
-              thinkingConfig: {
-                thinkingLevel: ThinkingLevel.LOW,
-              },
-            },
-          });
-        } catch (retryErr) {
-          if (!isTransientUnavailable(retryErr)) throw retryErr;
-          responseStream = await ai.models.generateContentStream({
-            model: "gemini-3.1-flash-lite",
-            contents,
-            config: {
-              systemInstruction,
-            },
-          });
-        }
+        activeStream = await startStreamWithTimeout("gemini-3.1-flash-lite", 20000);
       }
 
       // Set headers for Server-Sent Events (SSE) streaming
@@ -151,9 +153,17 @@ FORMATTING RULES:
       res.setHeader("Connection", "keep-alive");
       res.flushHeaders?.();
 
-      for await (const chunk of responseStream) {
-        if (chunk.text) {
-          res.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
+      if (!activeStream.firstStep.done && activeStream.firstStep.value?.text) {
+        res.write(`data: ${JSON.stringify({ text: activeStream.firstStep.value.text })}\n\n`);
+      }
+
+      if (!activeStream.firstStep.done) {
+        while (true) {
+          const nextStep = await activeStream.iterator.next();
+          if (nextStep.done) break;
+          if (nextStep.value?.text) {
+            res.write(`data: ${JSON.stringify({ text: nextStep.value.text })}\n\n`);
+          }
         }
       }
 
@@ -174,7 +184,13 @@ FORMATTING RULES:
       } else if (upper.includes("RESOURCE_EXHAUSTED") || upper.includes("429")) {
         status = 429;
         errorMessage = "AETHER AI rate limit reached. Please wait a moment and try again.";
-      } else if (upper.includes("503") || upper.includes("UNAVAILABLE") || upper.includes("HIGH DEMAND")) {
+      } else if (
+        upper.includes("503") ||
+        upper.includes("UNAVAILABLE") ||
+        upper.includes("HIGH DEMAND") ||
+        upper.includes("ABORT") ||
+        upper.includes("TIMEOUT")
+      ) {
         status = 503;
         errorMessage = "AETHER AI is experiencing temporary high demand. Please try again in a few seconds.";
       }
@@ -190,11 +206,11 @@ FORMATTING RULES:
   });
 
   // Secure Server-Side CARTO Raster Tile Proxy (keeps MAP_API_KEY exclusively on the server)
-  app.get("/api/map/tiles/:z/:x/:y.png", async (req, res) => {
+  const handleMapTileProxy = async (req: express.Request, res: express.Response) => {
     try {
-      const zStr = String(req.params.z ?? "");
-      const xStr = String(req.params.x ?? "");
-      const yStr = String(req.params.y ?? "");
+      const zStr = String(req.params.z ?? req.query.z ?? "");
+      const xStr = String(req.params.x ?? req.query.x ?? "");
+      const yStr = String(req.params.y ?? req.query.y ?? "");
 
       if (!/^\d+$/.test(zStr) || !/^\d+$/.test(xStr) || !/^\d+$/.test(yStr)) {
         return res.status(400).json({ error: "Invalid tile coordinates." });
@@ -213,6 +229,17 @@ FORMATTING RULES:
         return res.status(400).json({ error: "Tile coordinates out of bounds." });
       }
 
+      const mapApiKey = (
+        process.env.MAP_API_KEY ||
+        process.env.CARTO_API_KEY ||
+        process.env.CARTO_MAP_API_KEY ||
+        ""
+      ).trim();
+
+      if (!mapApiKey) {
+        return res.status(503).json({ error: "MAP_API_KEY is not configured." });
+      }
+
       const requestedStyle = String(req.query.style ?? "dark_all");
       const allowedStyles: Record<string, string> = {
         dark_all: "dark_all",
@@ -221,38 +248,23 @@ FORMATTING RULES:
       const style = allowedStyles[requestedStyle] || "dark_all";
       const retinaSuffix = req.query.r === "@2x" ? "@2x" : "";
 
-      const baseTilePath = `https://basemaps.cartocdn.com/rastertiles/${style}/${z}/${x}/${y}${retinaSuffix}.png`;
-      const upstreamUrl = new URL(baseTilePath);
+      const upstreamUrl = new URL(
+        `https://basemaps.cartocdn.com/rastertiles/${style}/${z}/${x}/${y}${retinaSuffix}.png`
+      );
+      upstreamUrl.searchParams.set("key", mapApiKey);
 
-      const mapApiKey = (
-        process.env.MAP_API_KEY ||
-        process.env.CARTO_API_KEY ||
-        process.env.CARTO_MAP_API_KEY ||
-        ""
-      ).trim();
-
-      if (mapApiKey) {
-        upstreamUrl.searchParams.set("key", mapApiKey);
-      }
-
-      const fetchTile = (url: string) =>
-        fetch(url, {
-          headers: {
-            "User-Agent": "aistudio-build",
-            Accept: "image/png,image/*;q=0.8",
-          },
-          signal: AbortSignal.timeout(8000),
-        });
-
-      let upstreamRes = await fetchTile(upstreamUrl.toString());
-
-      // Resilient fallback if an expired/restricted key rejects the request
-      if (mapApiKey && (upstreamRes.status === 401 || upstreamRes.status === 403)) {
-        upstreamRes = await fetchTile(baseTilePath);
-      }
+      const upstreamRes = await fetch(upstreamUrl.toString(), {
+        headers: {
+          "User-Agent": "aistudio-build",
+          Accept: "image/png,image/*;q=0.8",
+        },
+        signal: AbortSignal.timeout(8000),
+      });
 
       if (!upstreamRes.ok) {
-        return res.status(502).json({ error: "Upstream map tile service returned an error." });
+        return res
+          .status(upstreamRes.status === 401 || upstreamRes.status === 403 ? 503 : 502)
+          .json({ error: "Upstream map tile service returned an error." });
       }
 
       const contentType = upstreamRes.headers.get("content-type") || "";
@@ -267,7 +279,10 @@ FORMATTING RULES:
     } catch {
       return res.status(502).json({ error: "Unable to load map tile." });
     }
-  });
+  };
+
+  app.get("/api/map/tiles", handleMapTileProxy);
+  app.get("/api/map/tiles/:z/:x/:y.png", handleMapTileProxy);
 
   // Health check endpoint
   app.get("/api/health", (_req, res) => {

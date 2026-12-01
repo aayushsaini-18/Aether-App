@@ -157,7 +157,7 @@ export const AetherAiAssistant: React.FC<AetherAiAssistantProps> = ({
     const timeoutId = setTimeout(() => {
       didTimeout = true;
       controller.abort();
-    }, 25000);
+    }, 45000);
 
     const userMsgId = `user-${Date.now()}`;
     const aiMsgId = `ai-${Date.now()}`;

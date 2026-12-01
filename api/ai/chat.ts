@@ -51,8 +51,12 @@ function jsonResponse(payload: Record<string, unknown>, status: number): Respons
 
 function isTransientUnavailableError(err: unknown): boolean {
   const raw = err instanceof Error ? err.message : String(err ?? "");
+  const name = err instanceof Error ? err.name : "";
   const upper = raw.toUpperCase();
   return (
+    name === "AbortError" ||
+    upper.includes("ABORT") ||
+    upper.includes("TIMEOUT") ||
     upper.includes("503") ||
     upper.includes("UNAVAILABLE") ||
     upper.includes("HIGH DEMAND") ||
@@ -162,57 +166,64 @@ export async function POST(request: Request): Promise<Response> {
       },
     });
 
-    const openModelStream = async () => {
+    const startStreamWithTimeout = async (
+      model: "gemini-4-hydrogen" | "gemini-3.1-flash-lite",
+      timeoutMs: number
+    ) => {
+      const attemptController = new AbortController();
+      const timer = setTimeout(() => attemptController.abort(), timeoutMs);
       try {
-        return await ai.models.generateContentStream({
-          model: "gemini-4-hydrogen",
+        const responseStream = await ai.models.generateContentStream({
+          model,
           contents,
           config: {
             systemInstruction: SYSTEM_INSTRUCTION,
-            thinkingConfig: {
-              thinkingLevel: ThinkingLevel.LOW,
-            },
+            abortSignal: attemptController.signal,
+            ...(model === "gemini-4-hydrogen"
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
           },
         });
-      } catch (firstErr) {
-        if (!isTransientUnavailableError(firstErr)) throw firstErr;
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        try {
-          return await ai.models.generateContentStream({
-            model: "gemini-4-hydrogen",
-            contents,
-            config: {
-              systemInstruction: SYSTEM_INSTRUCTION,
-              thinkingConfig: {
-                thinkingLevel: ThinkingLevel.LOW,
-              },
-            },
-          });
-        } catch (retryErr) {
-          if (!isTransientUnavailableError(retryErr)) throw retryErr;
-          return await ai.models.generateContentStream({
-            model: "gemini-3.1-flash-lite",
-            contents,
-            config: {
-              systemInstruction: SYSTEM_INSTRUCTION,
-            },
-          });
-        }
+        const iterator = responseStream[Symbol.asyncIterator]();
+        const firstStep = await iterator.next();
+        clearTimeout(timer);
+        return { iterator, firstStep };
+      } catch (err) {
+        clearTimeout(timer);
+        throw err;
       }
     };
 
-    const responseStream = await openModelStream();
+    let activeStream: Awaited<ReturnType<typeof startStreamWithTimeout>>;
+    try {
+      activeStream = await startStreamWithTimeout("gemini-4-hydrogen", 10000);
+    } catch (firstErr) {
+      if (!isTransientUnavailableError(firstErr)) throw firstErr;
+      activeStream = await startStreamWithTimeout("gemini-3.1-flash-lite", 20000);
+    }
 
     const encoder = new TextEncoder();
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         try {
-          for await (const chunk of responseStream) {
-            if (chunk.text) {
-              controller.enqueue(
-                encoder.encode(`data: ${JSON.stringify({ text: chunk.text })}\n\n`)
-              );
+          if (!activeStream.firstStep.done && activeStream.firstStep.value?.text) {
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({ text: activeStream.firstStep.value.text })}\n\n`
+              )
+            );
+          }
+
+          if (!activeStream.firstStep.done) {
+            while (true) {
+              const nextStep = await activeStream.iterator.next();
+              if (nextStep.done) break;
+              if (nextStep.value?.text) {
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ text: nextStep.value.text })}\n\n`)
+                );
+              }
             }
           }
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));

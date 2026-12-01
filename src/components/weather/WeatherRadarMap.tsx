@@ -40,8 +40,8 @@ type TileProvider = 'carto' | 'osm';
 
 const RAINVIEWER_API_URL = 'https://api.rainviewer.com/public/weather-maps.json';
 const CARTO_TILE_URLS: Record<BasemapStyle, string> = {
-  dark_all: 'https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png',
-  voyager: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+  dark_all: '/api/map/tiles?z={z}&x={x}&y={y}&style=dark_all&r={r}',
+  voyager: '/api/map/tiles?z={z}&x={x}&y={y}&style=voyager&r={r}',
 };
 const OSM_FALLBACK_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
@@ -459,7 +459,7 @@ export const WeatherRadarMap: React.FC<WeatherRadarMapProps> = ({ weatherData })
                 ? CARTO_TILE_URLS[basemapStyle]
                 : OSM_FALLBACK_TILE_URL
             }
-            subdomains={tileProvider === 'carto' ? 'abcd' : 'abc'}
+            subdomains={tileProvider === 'carto' ? '' : 'abc'}
             maxZoom={19}
             className={
               basemapStyle === 'dark_all'
@@ -479,7 +479,7 @@ export const WeatherRadarMap: React.FC<WeatherRadarMapProps> = ({ weatherData })
                       tileLoadStatsRef.current.errors += 1;
                       if (
                         tileLoadStatsRef.current.loaded === 0 &&
-                        tileLoadStatsRef.current.errors >= 3
+                        tileLoadStatsRef.current.errors >= 2
                       ) {
                         setTileProvider('osm');
                       }

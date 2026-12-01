@@ -50,7 +50,7 @@ export const LocationGeography: React.FC<LocationGeographyProps> = ({
       });
 
       const tileUrl = isAtmos
-        ? 'https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png'
+        ? '/api/map/tiles?z={z}&x={x}&y={y}&style=dark_all&r={r}'
         : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
       let loadedCount = 0;
@@ -58,7 +58,7 @@ export const LocationGeography: React.FC<LocationGeographyProps> = ({
       let switchedToFallback = false;
 
       const baseLayer = L.tileLayer(tileUrl, {
-        subdomains: isAtmos ? 'abcd' : 'abc',
+        subdomains: isAtmos ? '' : 'abc',
         maxZoom: 19,
         className: isAtmos ? 'carto-dark-tiles' : '',
       }).addTo(map);
@@ -69,7 +69,7 @@ export const LocationGeography: React.FC<LocationGeographyProps> = ({
         });
         baseLayer.on('tileerror', () => {
           errorCount += 1;
-          if (!switchedToFallback && loadedCount === 0 && errorCount >= 3) {
+          if (!switchedToFallback && loadedCount === 0 && errorCount >= 2) {
             switchedToFallback = true;
             map.removeLayer(baseLayer);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
