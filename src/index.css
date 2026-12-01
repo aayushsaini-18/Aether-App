@@ -128,16 +128,54 @@
 }
 
 .atmosphere-map .leaflet-tile-pane {
-  filter: saturate(0.85) contrast(1.04) brightness(0.88);
+  filter: saturate(0.95) contrast(1.05) brightness(0.96);
 }
 
 .editorial-map .leaflet-control-zoom a,
-.atmosphere-map .leaflet-control-zoom a {
-  background-color: rgba(10, 20, 36, 0.85) !important;
+.atmosphere-map .leaflet-control-zoom a,
+.dark-radar-map .leaflet-control-zoom a {
+  background-color: rgba(8, 21, 41, 0.88) !important;
   color: #F8FAFC !important;
   border-color: rgba(255, 255, 255, 0.16) !important;
   border-radius: 6px !important;
   font-family: 'Space Mono', monospace !important;
+}
+
+.dark-radar-map .leaflet-control-zoom a:hover {
+  background-color: rgba(242, 184, 102, 0.2) !important;
+  border-color: rgba(242, 184, 102, 0.6) !important;
+}
+
+.dark-radar-map .leaflet-popup-content-wrapper,
+.dark-radar-map .leaflet-popup-tip {
+  background: rgba(8, 21, 41, 0.94) !important;
+  color: #F8FAFC !important;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 14px 36px rgba(2, 8, 23, 0.72) !important;
+}
+
+.dark-radar-map .leaflet-popup-content-wrapper {
+  border-radius: 12px !important;
+}
+
+.dark-radar-map .leaflet-popup-close-button {
+  color: rgba(226, 232, 240, 0.65) !important;
+}
+
+.dark-radar-map .leaflet-popup-close-button:hover {
+  color: #FFFFFF !important;
+}
+
+.dark-radar-map .leaflet-control-attribution {
+  background: rgba(7, 17, 32, 0.72) !important;
+  color: rgba(226, 232, 240, 0.5) !important;
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+}
+
+.dark-radar-map .leaflet-control-attribution a {
+  color: rgba(186, 230, 253, 0.65) !important;
 }
 
 /* Atmospheric Animations */
@@ -368,6 +406,58 @@
   animation: cssLightningFlash 9.5s ease-in-out infinite;
 }
 
+/* Time-of-Day Ambient Dust Motes & Volumetric Light Leaks */
+@keyframes ambientMoteDrift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.86);
+    opacity: var(--mote-min-opacity, 0.08);
+  }
+  28% {
+    transform: translate3d(var(--mote-dx1, 14px), var(--mote-dy1, -18px), 0) scale(1.06);
+    opacity: var(--mote-peak-opacity, 0.48);
+  }
+  62% {
+    transform: translate3d(var(--mote-dx2, -10px), var(--mote-dy2, -34px), 0) scale(0.95);
+    opacity: var(--mote-peak-opacity, 0.42);
+  }
+  88% {
+    transform: translate3d(var(--mote-dx3, 18px), var(--mote-dy3, -46px), 0) scale(1.04);
+    opacity: var(--mote-min-opacity, 0.1);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.86);
+    opacity: var(--mote-min-opacity, 0.08);
+  }
+}
+
+@keyframes ambientLightLeakSway {
+  0%, 100% {
+    transform: translate3d(-1.5%, -1%, 0) rotate(var(--leak-angle, 0deg)) scale(1);
+    opacity: var(--leak-base-opacity, 0.45);
+  }
+  50% {
+    transform: translate3d(2%, 1.5%, 0) rotate(var(--leak-angle, 0deg)) scale(1.08);
+    opacity: var(--leak-peak-opacity, 0.78);
+  }
+}
+
+.ambient-dust-mote {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+  animation-name: ambientMoteDrift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.ambient-light-leak {
+  position: absolute;
+  will-change: transform, opacity;
+  animation-name: ambientLightLeakSway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
 /* Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
@@ -421,7 +511,9 @@
   .css-snow-flake,
   .css-fog-bank,
   .css-fog-wisp,
-  .css-lightning-flash {
+  .css-lightning-flash,
+  .ambient-dust-mote,
+  .ambient-light-leak {
     animation: none !important;
   }
 }

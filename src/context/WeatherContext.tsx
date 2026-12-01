@@ -16,6 +16,12 @@ export const DEFAULT_LOCATION: LocationItem = {
 
 export type AppMode = 'weather' | 'clock' | 'locations';
 
+export interface UserCoordinates {
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+}
+
 interface WeatherContextType {
   activeMode: AppMode;
   setActiveMode: (mode: AppMode) => void;
@@ -26,6 +32,8 @@ interface WeatherContextType {
   setSelectedLocation: (loc: LocationItem) => void;
   selectLocation: (loc: LocationItem, mode?: 'current' | 'search') => void;
   locationMode: 'current' | 'search';
+  userCoordinates: UserCoordinates | null;
+  setUserCoordinates: (coords: UserCoordinates | null) => void;
   isLocating: boolean;
   locationError: string | null;
   requestCurrentLocation: () => Promise<void>;
@@ -47,6 +55,7 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   const [savedLocation, setSavedLocation] = useLocalStorage<LocationItem | null>('aether_selected_location', null);
   const [locationMode, setLocationMode] = useLocalStorage<'current' | 'search'>('aether_location_mode', 'current');
+  const [userCoordinates, setUserCoordinates] = useLocalStorage<UserCoordinates | null>('aether_user_coords', null);
 
   const [selectedLocation, setSelectedLocationState] = useState<LocationItem>(savedLocation || DEFAULT_LOCATION);
   const [isLocating, setIsLocating] = useState<boolean>(!savedLocation);
@@ -92,7 +101,8 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         try {
-          const { latitude, longitude } = position.coords;
+          const { latitude, longitude, accuracy } = position.coords;
+          setUserCoordinates({ latitude, longitude, accuracy });
           const loc = await reverseGeocodeLocation(latitude, longitude);
           selectLocation(loc, 'current');
         } catch (err) {
@@ -116,7 +126,7 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
-  }, [selectLocation]);
+  }, [selectLocation, setUserCoordinates]);
 
   // Initial location setup flow: Auto-locate on first load if no saved location
   useEffect(() => {
@@ -167,6 +177,8 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
         setSelectedLocation,
         selectLocation,
         locationMode,
+        userCoordinates,
+        setUserCoordinates,
         isLocating,
         locationError,
         requestCurrentLocation,

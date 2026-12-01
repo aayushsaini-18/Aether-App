@@ -11,6 +11,7 @@ import { SunElement } from './SunElement';
 import { MoonElement } from './MoonElement';
 import { WeatherPhysicsCanvas } from './WeatherPhysicsCanvas';
 import { CssWeatherOverlay } from './CssWeatherOverlay';
+import { AmbientTimeParticles } from './AmbientTimeParticles';
 
 export type AppVisualMode = 'weather' | 'clock' | 'locations';
 
@@ -113,111 +114,129 @@ export const AtmosphericEnvironment: React.FC<AtmosphericEnvironmentProps> = ({
     : activeSolar.moonOpacity > 0.01;
 
   return (
-    <div
-      id="atmospheric-weather-environment"
-      data-atmosphere-mode={mode}
-      className="fixed inset-0 z-0 w-full h-full overflow-hidden pointer-events-none select-none"
-    >
-      {/* 1. SMOOTH TRANSITIONING SKY GRADIENT */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={`${mode}-${activeSkyGradient}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 1.1, ease: 'easeInOut' }}
-          className={`absolute inset-0 bg-gradient-to-b ${activeSkyGradient}`}
-        />
-      </AnimatePresence>
-
-      {/* 1B. ATMOSPHERIC HORIZON GLOW */}
+    <>
       <div
-        className={`absolute bottom-0 left-0 right-0 h-[48%] bg-gradient-to-t ${activeSolar.horizonGlowGradient} transition-opacity duration-1000 ease-out`}
-        style={{
-          opacity: isLocationsMode
-            ? pureWeatherState.precipitation !== 'none' || pureWeatherState.id === 'cloudy'
-              ? 0.14
-              : 0.34
-            : activeSolar.horizonGlowOpacity,
-        }}
-      />
+        id="atmospheric-weather-environment"
+        data-atmosphere-mode={mode}
+        className="fixed inset-0 z-0 w-full h-full overflow-hidden pointer-events-none select-none"
+      >
+        {/* 1. SMOOTH TRANSITIONING SKY GRADIENT */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${mode}-${activeSkyGradient}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1.1, ease: 'easeInOut' }}
+            className={`absolute inset-0 bg-gradient-to-b ${activeSkyGradient}`}
+          />
+        </AnimatePresence>
 
-      {/* 1C. CLOCK MODE ONLY: SUBTLE CELESTIAL TIME RINGS */}
-      {isClockMode && (
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[680px] sm:w-[980px] h-[680px] sm:h-[980px] pointer-events-none opacity-20">
-          <div className="w-full h-full rounded-full border border-white/25 animate-time-dial-rotate flex items-center justify-center">
-            <div className="w-[78%] h-[78%] rounded-full border border-dashed border-sky-200/30 flex items-center justify-center">
-              <div className="w-[58%] h-[58%] rounded-full border border-white/15" />
+        {/* 1B. ATMOSPHERIC HORIZON GLOW */}
+        <div
+          className={`absolute bottom-0 left-0 right-0 h-[48%] bg-gradient-to-t ${activeSolar.horizonGlowGradient} transition-opacity duration-1000 ease-out`}
+          style={{
+            opacity: isLocationsMode
+              ? pureWeatherState.precipitation !== 'none' || pureWeatherState.id === 'cloudy'
+                ? 0.14
+                : 0.34
+              : activeSolar.horizonGlowOpacity,
+          }}
+        />
+
+        {/* 1C. CLOCK MODE ONLY: SUBTLE CELESTIAL TIME RINGS */}
+        {isClockMode && (
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[680px] sm:w-[980px] h-[680px] sm:h-[980px] pointer-events-none opacity-20">
+            <div className="w-full h-full rounded-full border border-white/25 animate-time-dial-rotate flex items-center justify-center">
+              <div className="w-[78%] h-[78%] rounded-full border border-dashed border-sky-200/30 flex items-center justify-center">
+                <div className="w-[58%] h-[58%] rounded-full border border-white/15" />
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* 2. ASTRONOMICAL SUN */}
-      {showSun && (
-        <SunElement
-          sunX={isLocationsMode ? 76 : activeSolar.sunX}
-          sunY={isLocationsMode ? 18 : activeSolar.sunY}
-          opacity={isLocationsMode ? 0.92 : activeSolar.sunOpacity}
-          dayPeriod={activeSolar.dayPeriod}
-          celestial={
-            activeSolar.isSunrise
-              ? 'rising-sun'
-              : activeSolar.isSunset
-              ? 'setting-sun'
-              : 'sun'
-          }
-          hasRays={isClockMode ? true : activeVisualState.hasSunRays && activeSolar.sunOpacity > 0.2}
+        {/* 2. ASTRONOMICAL SUN */}
+        {showSun && (
+          <SunElement
+            sunX={isLocationsMode ? 76 : activeSolar.sunX}
+            sunY={isLocationsMode ? 18 : activeSolar.sunY}
+            opacity={isLocationsMode ? 0.92 : activeSolar.sunOpacity}
+            dayPeriod={activeSolar.dayPeriod}
+            celestial={
+              activeSolar.isSunrise
+                ? 'rising-sun'
+                : activeSolar.isSunset
+                ? 'setting-sun'
+                : 'sun'
+            }
+            hasRays={isClockMode ? true : activeVisualState.hasSunRays && activeSolar.sunOpacity > 0.2}
+            isMobile={isMobile}
+          />
+        )}
+
+        {/* 3. ASTRONOMICAL MOON & TWINKLING STARFIELD */}
+        {(showStars || showMoon) && (
+          <div className="absolute inset-0 pointer-events-none">
+            {showStars && (
+              <div
+                className="absolute inset-0 transition-opacity duration-1000 ease-out"
+                style={{ opacity: isLocationsMode ? 0.85 : activeSolar.starOpacity }}
+              >
+                <StarField count={isMobile ? 48 : 96} />
+                {!isMobile && (
+                  <div className="absolute top-20 right-1/3 w-[130px] h-[1.5px] bg-gradient-to-l from-white via-sky-200 to-transparent animate-shooting-star" />
+                )}
+              </div>
+            )}
+
+            {showMoon && (
+              <MoonElement
+                opacity={activeSolar.moonOpacity}
+                moonX={activeSolar.moonX}
+                moonY={activeSolar.moonY}
+                phaseFraction={activeSolar.moonPhaseFraction}
+                phaseName={activeSolar.moonPhaseName}
+                isMobile={isMobile}
+              />
+            )}
+          </div>
+        )}
+
+        {/* 4. WEATHER & LOCATIONS MODES ONLY: CLOUDS, WIND STREAMLINES & STORM BOLTS */}
+        {showWeatherElements && (
+          <WeatherPhysicsCanvas visualState={activeVisualState} isVisible={isVisible} />
+        )}
+
+        {/* 5. WEATHER & LOCATIONS MODES ONLY: DYNAMIC CSS WEATHER PARTICLE OVERLAY (RAIN / SNOW / FOG) */}
+        {showWeatherElements && (
+          <CssWeatherOverlay weatherData={weatherData} isMobile={isMobile} />
+        )}
+
+        {/* 5B. TIME-OF-DAY AMBIENT FLOATING DUST MOTES & VOLUMETRIC LIGHT LEAKS */}
+        <AmbientTimeParticles
+          solarPhysics={activeSolar}
+          visualState={showWeatherElements ? activeVisualState : undefined}
           isMobile={isMobile}
+          layer="background"
         />
-      )}
 
-      {/* 3. ASTRONOMICAL MOON & TWINKLING STARFIELD */}
-      {(showStars || showMoon) && (
-        <div className="absolute inset-0 pointer-events-none">
-          {showStars && (
-            <div
-              className="absolute inset-0 transition-opacity duration-1000 ease-out"
-              style={{ opacity: isLocationsMode ? 0.85 : activeSolar.starOpacity }}
-            >
-              <StarField count={isMobile ? 48 : 96} />
-              {!isMobile && (
-                <div className="absolute top-20 right-1/3 w-[130px] h-[1.5px] bg-gradient-to-l from-white via-sky-200 to-transparent animate-shooting-star" />
-              )}
-            </div>
-          )}
+        {/* 6. SUBTLE CINEMATIC READABILITY VIGNETTE */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(ellipse at 50% 25%, rgba(7, 17, 32, 0.02) 0%, rgba(7, 17, 32, 0.28) 100%)',
+          }}
+        />
+      </div>
 
-          {showMoon && (
-            <MoonElement
-              opacity={activeSolar.moonOpacity}
-              moonX={activeSolar.moonX}
-              moonY={activeSolar.moonY}
-              phaseFraction={activeSolar.moonPhaseFraction}
-              phaseName={activeSolar.moonPhaseName}
-              isMobile={isMobile}
-            />
-          )}
-        </div>
-      )}
-
-      {/* 4. WEATHER & LOCATIONS MODES ONLY: CLOUDS, WIND STREAMLINES & STORM BOLTS */}
-      {showWeatherElements && (
-        <WeatherPhysicsCanvas visualState={activeVisualState} isVisible={isVisible} />
-      )}
-
-      {/* 5. WEATHER & LOCATIONS MODES ONLY: DYNAMIC CSS WEATHER PARTICLE OVERLAY (RAIN / SNOW / FOG) */}
-      {showWeatherElements && (
-        <CssWeatherOverlay weatherData={weatherData} isMobile={isMobile} />
-      )}
-
-      {/* 6. SUBTLE CINEMATIC READABILITY VIGNETTE */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse at 50% 25%, rgba(7, 17, 32, 0.02) 0%, rgba(7, 17, 32, 0.28) 100%)',
-        }}
+      {/* 7. SUBTLE FOREGROUND PARALLAX DUST MOTES & EDGE LIGHT LEAK ABOVE FROSTED CARDS */}
+      <AmbientTimeParticles
+        solarPhysics={activeSolar}
+        visualState={showWeatherElements ? activeVisualState : undefined}
+        isMobile={isMobile}
+        layer="foreground"
       />
-    </div>
+    </>
   );
 };

@@ -49,7 +49,11 @@ export const LocationGeography: React.FC<LocationGeographyProps> = ({
         attributionControl: false,
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      const tileUrl = isAtmos
+        ? '/api/map/tiles/{z}/{x}/{y}.png?style=dark_all&r={r}'
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+      L.tileLayer(tileUrl, {
         maxZoom: 18,
       }).addTo(map);
 
@@ -72,6 +76,9 @@ export const LocationGeography: React.FC<LocationGeographyProps> = ({
         .bindPopup(`<b style="font-family:Inter,sans-serif">${name}</b><br/>${formattedCoords}`);
 
       mapInstanceRef.current = map;
+      setTimeout(() => {
+        mapInstanceRef.current?.invalidateSize();
+      }, 360);
     } catch (e) {
       console.error('Leaflet map error:', e);
     }
@@ -82,7 +89,7 @@ export const LocationGeography: React.FC<LocationGeographyProps> = ({
         mapInstanceRef.current = null;
       }
     };
-  }, [latitude, longitude, name, formattedCoords, compact]);
+  }, [latitude, longitude, name, formattedCoords, compact, isAtmos]);
 
   if (compact) {
     return (

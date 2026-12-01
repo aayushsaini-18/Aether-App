@@ -16,7 +16,7 @@ import { TemperatureTrends } from './TemperatureTrends';
 import { WeatherMetricsGrid } from './WeatherMetricsGrid';
 import { WindGaugeCard } from './WindGaugeCard';
 import { WindSpeedTrends } from './WindSpeedTrends';
-import { LocationGeography } from '../location/LocationGeography';
+import { WeatherRadarMap } from './WeatherRadarMap';
 import { DailyForecast } from './DailyForecast';
 import { RecommendationTip } from './RecommendationTip';
 import { WeatherSkeleton } from '../ui/WeatherSkeleton';
@@ -144,7 +144,7 @@ export const WeatherDashboard: React.FC<WeatherDashboardProps> = ({
           </motion.div>
         </div>
 
-        {/* Right/Atmosphere Telemetry, Solar/Lunar & Map Column (5 cols) */}
+        {/* Right/Atmosphere Telemetry & Solar/Lunar Column (5 cols) */}
         <div className="lg:col-span-5 flex flex-col gap-5">
           <motion.div {...cardMotion(0.16)}>
             <WeatherMetricsGrid
@@ -183,17 +183,13 @@ export const WeatherDashboard: React.FC<WeatherDashboardProps> = ({
           <motion.div {...cardMotion(0.36)}>
             <RecommendationTip current={data.current} todayForecast={data.daily?.[0]} />
           </motion.div>
-
-          <motion.div {...cardMotion(0.4)}>
-            <LocationGeography
-              location={data.location}
-              timezone={data.timezone}
-              compact={true}
-              variant="atmosphere"
-            />
-          </motion.div>
         </div>
       </div>
+
+      {/* Full-Width Interactive Dark-Themed Weather & Precipitation Radar Map */}
+      <motion.div {...cardMotion(0.38)}>
+        <WeatherRadarMap weatherData={data} />
+      </motion.div>
     </div>
   );
 };

@@ -135,6 +135,86 @@ FORMATTING RULES:
     }
   });
 
+  // Secure Server-Side CARTO Raster Tile Proxy (keeps MAP_API_KEY exclusively on the server)
+  app.get("/api/map/tiles/:z/:x/:y.png", async (req, res) => {
+    try {
+      const zStr = String(req.params.z ?? "");
+      const xStr = String(req.params.x ?? "");
+      const yStr = String(req.params.y ?? "");
+
+      if (!/^\d+$/.test(zStr) || !/^\d+$/.test(xStr) || !/^\d+$/.test(yStr)) {
+        return res.status(400).json({ error: "Invalid tile coordinates." });
+      }
+
+      const z = Number.parseInt(zStr, 10);
+      const x = Number.parseInt(xStr, 10);
+      const y = Number.parseInt(yStr, 10);
+
+      if (z < 0 || z > 19) {
+        return res.status(400).json({ error: "Zoom level out of range." });
+      }
+
+      const maxTileIndex = 2 ** z;
+      if (x < 0 || x >= maxTileIndex || y < 0 || y >= maxTileIndex) {
+        return res.status(400).json({ error: "Tile coordinates out of bounds." });
+      }
+
+      const requestedStyle = String(req.query.style ?? "dark_all");
+      const allowedStyles: Record<string, string> = {
+        dark_all: "dark_all",
+        voyager: "voyager",
+      };
+      const style = allowedStyles[requestedStyle] || "dark_all";
+      const retinaSuffix = req.query.r === "@2x" ? "@2x" : "";
+
+      const baseTilePath = `https://basemaps.cartocdn.com/rastertiles/${style}/${z}/${x}/${y}${retinaSuffix}.png`;
+      const upstreamUrl = new URL(baseTilePath);
+
+      const mapApiKey = (
+        process.env.MAP_API_KEY ||
+        process.env.CARTO_API_KEY ||
+        process.env.CARTO_MAP_API_KEY ||
+        ""
+      ).trim();
+
+      if (mapApiKey) {
+        upstreamUrl.searchParams.set("key", mapApiKey);
+      }
+
+      const fetchTile = (url: string) =>
+        fetch(url, {
+          headers: {
+            "User-Agent": "aistudio-build",
+            Accept: "image/png,image/*;q=0.8",
+          },
+          signal: AbortSignal.timeout(8000),
+        });
+
+      let upstreamRes = await fetchTile(upstreamUrl.toString());
+
+      // Resilient fallback if an expired/restricted key rejects the request
+      if (mapApiKey && (upstreamRes.status === 401 || upstreamRes.status === 403)) {
+        upstreamRes = await fetchTile(baseTilePath);
+      }
+
+      if (!upstreamRes.ok) {
+        return res.status(502).json({ error: "Upstream map tile service returned an error." });
+      }
+
+      const contentType = upstreamRes.headers.get("content-type") || "";
+      if (!contentType.toLowerCase().startsWith("image/")) {
+        return res.status(502).json({ error: "Unexpected response from map tile service." });
+      }
+
+      const arrayBuffer = await upstreamRes.arrayBuffer();
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      return res.send(Buffer.from(arrayBuffer));
+    } catch {
+      return res.status(502).json({ error: "Unable to load map tile." });
+    }
+  });
+
   // Health check endpoint
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
