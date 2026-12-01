@@ -50,12 +50,36 @@ export const LocationGeography: React.FC<LocationGeographyProps> = ({
       });
 
       const tileUrl = isAtmos
-        ? '/api/map/tiles/{z}/{x}/{y}.png?style=dark_all&r={r}'
+        ? 'https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png'
         : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
-      L.tileLayer(tileUrl, {
-        maxZoom: 18,
+      let loadedCount = 0;
+      let errorCount = 0;
+      let switchedToFallback = false;
+
+      const baseLayer = L.tileLayer(tileUrl, {
+        subdomains: isAtmos ? 'abcd' : 'abc',
+        maxZoom: 19,
+        className: isAtmos ? 'carto-dark-tiles' : '',
       }).addTo(map);
+
+      if (isAtmos) {
+        baseLayer.on('tileload', () => {
+          loadedCount += 1;
+        });
+        baseLayer.on('tileerror', () => {
+          errorCount += 1;
+          if (!switchedToFallback && loadedCount === 0 && errorCount >= 3) {
+            switchedToFallback = true;
+            map.removeLayer(baseLayer);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              subdomains: 'abc',
+              maxZoom: 19,
+              className: 'osm-dark-fallback-tiles',
+            }).addTo(map);
+          }
+        });
+      }
 
       const customIcon = L.divIcon({
         className: 'custom-map-pin',

@@ -64,11 +64,18 @@ export async function queryAetherAiStream(
   }
 
   if (!response.ok) {
-    let errorMsg = `Server returned status ${response.status}`;
+    let errorMsg =
+      response.status === 404
+        ? 'AETHER AI backend endpoint (/api/ai/chat) is not available on this host yet.'
+        : `Server returned status ${response.status}`;
     try {
       const errJson = await response.json();
-      if (errJson.error) errorMsg = errJson.error;
-    } catch {}
+      if (errJson?.error && typeof errJson.error === 'string') {
+        errorMsg = errJson.error;
+      }
+    } catch {
+      // Non-JSON error body (e.g. HTML 404/502 page) — keep clean fallback message
+    }
     throw new Error(errorMsg);
   }
 
@@ -81,42 +88,54 @@ export async function queryAetherAiStream(
   let fullText = '';
   let buffer = '';
 
+  const processEventBlock = (block: string): boolean => {
+    const trimmed = block.trim();
+    if (!trimmed.startsWith('data:')) return false;
+    const dataStr = trimmed.slice(5).trim();
+    if (!dataStr || dataStr === '[DONE]') {
+      return dataStr === '[DONE]';
+    }
+    let parsed: { text?: string; error?: string };
+    try {
+      parsed = JSON.parse(dataStr);
+    } catch {
+      return false;
+    }
+    if (parsed.error) {
+      throw new Error(parsed.error);
+    }
+    if (parsed.text) {
+      fullText += parsed.text;
+      if (onChunk) {
+        onChunk(parsed.text);
+      }
+    }
+    return false;
+  };
+
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        buffer += decoder.decode();
+        if (buffer.trim()) {
+          processEventBlock(buffer);
+        }
+        break;
+      }
 
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n\n');
-      buffer = lines.pop() || '';
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop() || '';
 
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('data: ')) {
-          const dataStr = trimmed.slice(6);
-          if (dataStr === '[DONE]') {
-            break;
-          }
-          let parsed: any;
-          try {
-            parsed = JSON.parse(dataStr);
-          } catch (e: any) {
-            if (e.message !== 'Unexpected token' && !dataStr.includes('[DONE]')) {
-              console.warn('SSE parsing note:', e?.message || e);
-            }
-            continue;
-          }
-          if (parsed.error) {
-            throw new Error(parsed.error);
-          }
-          if (parsed.text) {
-            fullText += parsed.text;
-            if (onChunk) {
-              onChunk(parsed.text);
-            }
-          }
+      let reachedDone = false;
+      for (const block of blocks) {
+        if (processEventBlock(block)) {
+          reachedDone = true;
+          break;
         }
       }
+      if (reachedDone) break;
     }
   } catch (err: any) {
     if (err?.name === 'AbortError' || signal?.aborted) {

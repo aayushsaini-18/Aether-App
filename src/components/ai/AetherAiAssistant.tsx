@@ -105,6 +105,20 @@ export const AetherAiAssistant: React.FC<AetherAiAssistantProps> = ({
   }, []);
 
   useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0].id === 'welcome-1') {
+        return [
+          {
+            ...prev[0],
+            text: `Atmospheric intelligence ready for ${selectedLocation.name}. Ask about forecasts, clothing, or outdoor conditions.`,
+          },
+        ];
+      }
+      return prev;
+    });
+  }, [selectedLocation.name]);
+
+  useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
       setTimeout(() => inputRef.current?.focus(), 150);
@@ -218,13 +232,19 @@ export const AetherAiAssistant: React.FC<AetherAiAssistantProps> = ({
         );
       } else {
         console.error('AETHER AI Chat Error:', err);
+        const serverMsg =
+          typeof err?.message === 'string' &&
+          err.message.trim().length > 0 &&
+          !err.message.toLowerCase().includes('failed to fetch')
+            ? err.message.trim()
+            : "Sorry, AETHER AI couldn't respond right now. Please try again.";
         setMessages((prev) =>
           prev.map((m) =>
             m.id === aiMsgId
               ? {
                   ...m,
                   isError: true,
-                  text: m.text || "Sorry, AETHER AI couldn't respond right now. Please try again.",
+                  text: m.text || serverMsg,
                 }
               : m
           )

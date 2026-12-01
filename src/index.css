@@ -122,13 +122,30 @@
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-/* Atmospheric Map Tile Filter */
+/* Atmospheric Map Tile Filter & Container Backgrounds */
+.dark-radar-map .leaflet-container,
+.atmosphere-map .leaflet-container {
+  background: #070E1A !important;
+}
+
+.dark-radar-map.is-voyager .leaflet-container {
+  background: #E8EEF2 !important;
+}
+
+.carto-dark-tiles {
+  filter: brightness(1.24) contrast(1.16);
+}
+
+.osm-dark-fallback-tiles {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(75%);
+}
+
 .editorial-map .leaflet-tile-pane {
   filter: sepia(0.22) saturate(0.72) contrast(0.96) brightness(1.02);
 }
 
 .atmosphere-map .leaflet-tile-pane {
-  filter: saturate(0.95) contrast(1.05) brightness(0.96);
+  filter: saturate(0.98) contrast(1.06) brightness(1.02);
 }
 
 .editorial-map .leaflet-control-zoom a,

@@ -95,17 +95,55 @@ FORMATTING RULES:
         parts: [{ text: promptText }],
       });
 
+      const isTransientUnavailable = (err: unknown): boolean => {
+        const raw = err instanceof Error ? err.message : String(err ?? "");
+        const upper = raw.toUpperCase();
+        return (
+          upper.includes("503") ||
+          upper.includes("UNAVAILABLE") ||
+          upper.includes("HIGH DEMAND") ||
+          upper.includes("OVERLOADED")
+        );
+      };
+
       // Initialize the stream BEFORE setting SSE headers so startup/auth errors return a clean JSON HTTP status
-      const responseStream = await ai.models.generateContentStream({
-        model: "gemini-4-hydrogen",
-        contents,
-        config: {
-          systemInstruction,
-          thinkingConfig: {
-            thinkingLevel: ThinkingLevel.LOW,
+      let responseStream;
+      try {
+        responseStream = await ai.models.generateContentStream({
+          model: "gemini-4-hydrogen",
+          contents,
+          config: {
+            systemInstruction,
+            thinkingConfig: {
+              thinkingLevel: ThinkingLevel.LOW,
+            },
           },
-        },
-      });
+        });
+      } catch (firstErr) {
+        if (!isTransientUnavailable(firstErr)) throw firstErr;
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        try {
+          responseStream = await ai.models.generateContentStream({
+            model: "gemini-4-hydrogen",
+            contents,
+            config: {
+              systemInstruction,
+              thinkingConfig: {
+                thinkingLevel: ThinkingLevel.LOW,
+              },
+            },
+          });
+        } catch (retryErr) {
+          if (!isTransientUnavailable(retryErr)) throw retryErr;
+          responseStream = await ai.models.generateContentStream({
+            model: "gemini-3.1-flash-lite",
+            contents,
+            config: {
+              systemInstruction,
+            },
+          });
+        }
+      }
 
       // Set headers for Server-Sent Events (SSE) streaming
       res.setHeader("Content-Type", "text/event-stream");
@@ -123,9 +161,25 @@ FORMATTING RULES:
       res.end();
     } catch (err: any) {
       console.error("AETHER AI Endpoint Error:", err?.message || err);
-      const errorMessage = err?.message || "Failed to get response from AETHER AI. Please try again.";
+      const raw = String(err?.message || "");
+      const upper = raw.toUpperCase();
+      let status = 500;
+      let errorMessage = "AETHER AI couldn't respond right now. Please try again.";
+      if (upper.includes("GEMINI_API_KEY")) {
+        status = 503;
+        errorMessage = "AETHER AI is not configured yet. Add GEMINI_API_KEY in project secrets.";
+      } else if (upper.includes("API_KEY_INVALID") || upper.includes("PERMISSION_DENIED") || upper.includes("403")) {
+        status = 403;
+        errorMessage = "Gemini API key was rejected. Check GEMINI_API_KEY in Settings → Secrets.";
+      } else if (upper.includes("RESOURCE_EXHAUSTED") || upper.includes("429")) {
+        status = 429;
+        errorMessage = "AETHER AI rate limit reached. Please wait a moment and try again.";
+      } else if (upper.includes("503") || upper.includes("UNAVAILABLE") || upper.includes("HIGH DEMAND")) {
+        status = 503;
+        errorMessage = "AETHER AI is experiencing temporary high demand. Please try again in a few seconds.";
+      }
       if (!res.headersSent) {
-        return res.status(500).json({
+        return res.status(status).json({
           error: errorMessage,
         });
       } else {

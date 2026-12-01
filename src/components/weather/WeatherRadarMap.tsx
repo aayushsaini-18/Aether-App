@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MapContainer,
   TileLayer,
@@ -36,8 +36,14 @@ interface WeatherRadarMapProps {
 }
 
 type BasemapStyle = 'dark_all' | 'voyager';
+type TileProvider = 'carto' | 'osm';
 
 const RAINVIEWER_API_URL = 'https://api.rainviewer.com/public/weather-maps.json';
+const CARTO_TILE_URLS: Record<BasemapStyle, string> = {
+  dark_all: 'https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png',
+  voyager: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+};
+const OSM_FALLBACK_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 interface MapViewportControllerProps {
   center: [number, number];
@@ -136,6 +142,8 @@ export const WeatherRadarMap: React.FC<WeatherRadarMapProps> = ({ weatherData })
 
   const { location, current, timezone } = weatherData;
   const [basemapStyle, setBasemapStyle] = useState<BasemapStyle>('dark_all');
+  const [tileProvider, setTileProvider] = useState<TileProvider>('carto');
+  const tileLoadStatsRef = useRef<{ loaded: number; errors: number }>({ loaded: 0, errors: 0 });
   const [showPrecipitation, setShowPrecipitation] = useState<boolean>(true);
   const [radarHost, setRadarHost] = useState<string>('https://tilecache.rainviewer.com');
   const [radarFrames, setRadarFrames] = useState<RadarFrame[]>([]);
@@ -156,6 +164,11 @@ export const WeatherRadarMap: React.FC<WeatherRadarMapProps> = ({ weatherData })
     zoom: 7,
     trigger: 0,
   });
+
+  useEffect(() => {
+    tileLoadStatsRef.current = { loaded: 0, errors: 0 };
+    setTileProvider('carto');
+  }, [basemapStyle]);
 
   // Sync map viewport whenever the selected weather location changes
   useEffect(() => {
@@ -416,7 +429,11 @@ export const WeatherRadarMap: React.FC<WeatherRadarMapProps> = ({ weatherData })
       </div>
 
       {/* Interactive Dark-Themed Leaflet Map Container */}
-      <div className="relative w-full h-[360px] sm:h-[420px] rounded-xl overflow-hidden border border-white/14 bg-[#070E1A] dark-radar-map z-0">
+      <div
+        className={`relative w-full h-[360px] sm:h-[420px] rounded-xl overflow-hidden border border-white/14 bg-[#070E1A] dark-radar-map z-0 ${
+          basemapStyle === 'voyager' ? 'is-voyager' : ''
+        }`}
+      >
         <MapContainer
           center={[location.latitude, location.longitude]}
           zoom={7}
@@ -434,12 +451,42 @@ export const WeatherRadarMap: React.FC<WeatherRadarMapProps> = ({ weatherData })
             flyTrigger={mapTarget.trigger}
           />
 
-          {/* CARTO Raster Basemap (via server-side proxy) */}
+          {/* CARTO Direct CDN Basemap (works on static hosts like Vercel & Node servers) with OSM fallback */}
           <TileLayer
-            key={`carto-basemap-${basemapStyle}`}
-            url={`/api/map/tiles/{z}/{x}/{y}.png?style=${basemapStyle}&r={r}`}
+            key={`basemap-${tileProvider}-${basemapStyle}`}
+            url={
+              tileProvider === 'carto'
+                ? CARTO_TILE_URLS[basemapStyle]
+                : OSM_FALLBACK_TILE_URL
+            }
+            subdomains={tileProvider === 'carto' ? 'abcd' : 'abc'}
             maxZoom={19}
+            className={
+              basemapStyle === 'dark_all'
+                ? tileProvider === 'carto'
+                  ? 'carto-dark-tiles'
+                  : 'osm-dark-fallback-tiles'
+                : ''
+            }
             attribution="&copy; OpenStreetMap &copy; CARTO"
+            eventHandlers={
+              tileProvider === 'carto'
+                ? {
+                    tileload: () => {
+                      tileLoadStatsRef.current.loaded += 1;
+                    },
+                    tileerror: () => {
+                      tileLoadStatsRef.current.errors += 1;
+                      if (
+                        tileLoadStatsRef.current.loaded === 0 &&
+                        tileLoadStatsRef.current.errors >= 3
+                      ) {
+                        setTileProvider('osm');
+                      }
+                    },
+                  }
+                : undefined
+            }
           />
 
           {/* Live Precipitation Intensity Radar Layer (Toggleable) */}
